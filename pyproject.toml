@@ -1,0 +1,20 @@
+[project]
+name = "optimization4ai-h3-evacuation"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Marco Bidoli", email = "marco.bidoli@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+]
+
+[project.scripts]
+optimization4ai-h3-evacuation = "optimization4ai_h3_evacuation:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
