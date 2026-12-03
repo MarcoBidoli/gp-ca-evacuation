@@ -1,7 +1,7 @@
 from pathlib import Path
 import numpy as np
 
-from src.distance_field import DistanceMap
+from optimization4ai_h3_evacuation.distance_field import DistanceMap
 
 def save_distance_map_csv(distance_map: np.ndarray, csv_path: str | Path, fmt: str = "%.2f") -> None:
     path = Path(csv_path)
