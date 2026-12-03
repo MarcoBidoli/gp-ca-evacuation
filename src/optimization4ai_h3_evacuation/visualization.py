@@ -26,7 +26,7 @@ parser.add_argument(
 
 args = parser.parse_args()
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 IMAGE_PATH = PROJECT_ROOT / "data" / "h3_source.png"
 GRID_PATH = PROJECT_ROOT / "data" / "h3_geometry.csv"
 DISTANCE_PATH = PROJECT_ROOT / "data" / "h3_distances_map.csv"
@@ -76,6 +76,7 @@ print("Grid dimensions:", rows, "x", cols)
 print("Image dimensions:", image_width, "x", image_height)
 
 if args.show_distances:
+    OVERLAY_ALPHA = 0
     distances = np.loadtxt(DISTANCE_PATH, delimiter=",", dtype=np.float64)
     if distances.shape != geometry.shape:
         raise ValueError(
