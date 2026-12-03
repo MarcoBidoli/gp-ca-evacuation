@@ -1,11 +1,12 @@
 
 import argparse
+from pathlib import Path
 
-import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Rectangle
+from matplotlib.widgets import Slider
 
 parser = argparse.ArgumentParser(
     description="Visualize CA geometry"
@@ -25,9 +26,10 @@ parser.add_argument(
 
 args = parser.parse_args()
 
-IMAGE_PATH = "data/h3_source.png"
-GRID_PATH = "data/h3_geometry.csv"
-DISTANCE_PATH = "data/h3_distances_map.csv"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+IMAGE_PATH = PROJECT_ROOT / "data" / "h3_source.png"
+GRID_PATH = PROJECT_ROOT / "data" / "h3_geometry.csv"
+DISTANCE_PATH = PROJECT_ROOT / "data" / "h3_distances_map.csv"
 OVERLAY_ALPHA = 0.45
 SHOW_GRID_LINES = True
 
@@ -58,12 +60,13 @@ norm = BoundaryNorm(
 )
 
 # LOAD IMAGE
-image = cv2.imread(IMAGE_PATH)
-
-if image is None:
+if not IMAGE_PATH.is_file():
     raise FileNotFoundError(f"Cannot load image: {IMAGE_PATH}")
 
-image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+image = plt.imread(IMAGE_PATH)[..., :3]
+if np.issubdtype(image.dtype, np.floating):
+    image = np.clip(image, 0.0, 1.0) * 255
+image = image.astype(np.uint8)
 image_height, image_width = image.shape[:2]
 
 # LOAD GRID
@@ -91,8 +94,7 @@ print(f"Cell height: {cell_height_px:.2f} pixels")
 
 # VISUALIZATION
 fig, ax = plt.subplots(figsize=(16, 10))
-if args.grid_only:
-    # Display only the classified grid
+if args.grid_only: # Display only the classified grid
     ax.imshow(
         geometry,
         cmap=cmap,
@@ -100,15 +102,12 @@ if args.grid_only:
         interpolation="nearest"
     )
 
-else:
-    # original image
-    ax.imshow(image)
+else: # Default visualization
     #gGrid overlay
     ax.imshow(
         geometry,
         cmap=cmap,
         norm=norm,
-        alpha=OVERLAY_ALPHA,
         interpolation="nearest",
         extent=(
             0,
@@ -117,6 +116,26 @@ else:
             0
         )
     )
+
+    # original image
+    overlay_image = ax.imshow(image, alpha=OVERLAY_ALPHA)
+
+    def update_overlay_alpha(alpha):
+        overlay_image.set_alpha(alpha)
+        fig.canvas.draw_idle()
+
+    fig.subplots_adjust(bottom=0.2)
+    alpha_slider_ax = fig.add_axes((0.2, 0.08, 0.6, 0.03))
+    alpha_slider_ax.set_in_layout(False)
+    alpha_slider = Slider(
+        alpha_slider_ax,
+        "Overlay alpha",
+        valmin=0.0,
+        valmax=1.0,
+        valinit=OVERLAY_ALPHA,
+        valstep=0.01,
+    )
+    alpha_slider.on_changed(update_overlay_alpha)
 
 if args.show_distances:
     if args.grid_only:
@@ -184,7 +203,8 @@ ax.legend(
     fontsize=10
 )
 
-plt.tight_layout()
+if args.grid_only:
+    plt.tight_layout()
 plt.show()
 
 # CLASS STATISTICS
