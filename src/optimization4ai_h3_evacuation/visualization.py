@@ -8,8 +8,18 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Rectangle
 from matplotlib.widgets import Slider
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+DEFAULT_FILE = PROJECT_ROOT / "data" / "h3_geometry.csv"
+
 parser = argparse.ArgumentParser(
     description="Visualize CA geometry"
+)
+
+parser.add_argument(
+    "--file",
+    type=Path,
+    default=DEFAULT_FILE,
+    help="Choose the geometry file to visualize"
 )
 
 parser.add_argument(
@@ -26,10 +36,14 @@ parser.add_argument(
 
 args = parser.parse_args()
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 IMAGE_PATH = PROJECT_ROOT / "data" / "h3_source.png"
-GRID_PATH = PROJECT_ROOT / "data" / "h3_geometry.csv"
-DISTANCE_PATH = PROJECT_ROOT / "data" / "h3_distances_map.csv"
+GRID_PATH = args.file
+display_grid_only = args.grid_only or args.show_distances
+DISTANCE_PATH = (
+    PROJECT_ROOT / "data" / "h3_distances_map.csv"
+    if args.file == DEFAULT_FILE
+    else args.file.with_name(f"{args.file.stem}_distances_map.csv")
+)
 OVERLAY_ALPHA = 0.45
 SHOW_GRID_LINES = True
 
@@ -59,24 +73,24 @@ norm = BoundaryNorm(
     cmap.N
 )
 
-# LOAD IMAGE
-if not IMAGE_PATH.is_file():
-    raise FileNotFoundError(f"Cannot load image: {IMAGE_PATH}")
+if not display_grid_only:
+    if not IMAGE_PATH.is_file():
+        raise FileNotFoundError(f"Cannot load image: {IMAGE_PATH}")
 
-image = plt.imread(IMAGE_PATH)[..., :3]
-if np.issubdtype(image.dtype, np.floating):
-    image = np.clip(image, 0.0, 1.0) * 255
-image = image.astype(np.uint8)
-image_height, image_width = image.shape[:2]
+    image = plt.imread(IMAGE_PATH)[..., :3]
+    if np.issubdtype(image.dtype, np.floating):
+        image = np.clip(image, 0.0, 1.0) * 255
+    image = image.astype(np.uint8)
+    image_height, image_width = image.shape[:2]
 
 # LOAD GRID
 geometry = np.loadtxt(GRID_PATH, delimiter=",", dtype=np.uint8)
 rows, cols = geometry.shape
 print("Grid dimensions:", rows, "x", cols)
-print("Image dimensions:", image_width, "x", image_height)
+if not display_grid_only:
+    print("Image dimensions:", image_width, "x", image_height)
 
 if args.show_distances:
-    OVERLAY_ALPHA = 0
     distances = np.loadtxt(DISTANCE_PATH, delimiter=",", dtype=np.float64)
     if distances.shape != geometry.shape:
         raise ValueError(
@@ -88,14 +102,15 @@ if args.show_distances:
 if not np.isin(geometry, [0, 1, 2, 3]).all():
     raise ValueError("Grid contains invalid class values.")
 
-cell_width_px = image_width / cols
-cell_height_px = image_height / rows
-print(f"Cell width: {cell_width_px:.2f} pixels")
-print(f"Cell height: {cell_height_px:.2f} pixels")
+if not display_grid_only:
+    cell_width_px = image_width / cols
+    cell_height_px = image_height / rows
+    print(f"Cell width: {cell_width_px:.2f} pixels")
+    print(f"Cell height: {cell_height_px:.2f} pixels")
 
 # VISUALIZATION
 fig, ax = plt.subplots(figsize=(16, 10))
-if args.grid_only: # Display only the classified grid
+if display_grid_only: # Display only the classified grid
     ax.imshow(
         geometry,
         cmap=cmap,
@@ -139,7 +154,7 @@ else: # Default visualization
     alpha_slider.on_changed(update_overlay_alpha)
 
 if args.show_distances:
-    if args.grid_only:
+    if display_grid_only:
         x_centers = np.arange(cols)
         y_centers = np.arange(rows)
     else:
@@ -161,13 +176,13 @@ if args.show_distances:
 
 if SHOW_GRID_LINES:
     ax.set_xticks(
-        np.arange(cols + 1) - 0.5 if args.grid_only
+        np.arange(cols + 1) - 0.5 if display_grid_only
         else np.arange(cols + 1) * cell_width_px,
         minor=True
     )
 
     ax.set_yticks(
-        np.arange(rows + 1) - 0.5 if args.grid_only
+        np.arange(rows + 1) - 0.5 if display_grid_only
         else np.arange(rows + 1) * cell_height_px,
         minor=True
     )
@@ -200,12 +215,15 @@ for class_id, class_name in CLASS_NAMES.items():
 
 ax.legend(
     handles=legend_handles,
-    loc="upper right",
+    loc="upper left",
+    bbox_to_anchor=(1.02, 1),
     fontsize=10
 )
 
-if args.grid_only:
-    plt.tight_layout()
+if display_grid_only:
+    fig.tight_layout(rect=(0, 0, 0.82, 1))
+else:
+    fig.subplots_adjust(right=0.82)
 plt.show()
 
 # CLASS STATISTICS
