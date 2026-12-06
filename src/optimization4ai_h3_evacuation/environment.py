@@ -4,7 +4,6 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from optimization4ai_h3_evacuation.cell_types import LEGEND
 from optimization4ai_h3_evacuation.distance_field import DistanceMap
 from optimization4ai_h3_evacuation.geometry_io import (
     load_geometry_csv,
@@ -44,9 +43,8 @@ def create_distance_map_from_csv(
     geometry = load_geometry_csv(geometry_path)
     distance_map = DistanceMap(
         geometry,
-        LEGEND,
         lambda_factor=1.5,
-        obstacle_value=500.0,
+        wall_value=500.0,
     )
     if output_path is not None:
         save_distance_map_csv(distance_map.distance_map, output_path)

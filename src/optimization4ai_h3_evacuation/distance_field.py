@@ -1,10 +1,10 @@
 """Weighted shortest-path distances from exit cells across a grid."""
 
 import heapq
-from collections.abc import Mapping
 
 import numpy as np
 from numpy.typing import ArrayLike
+from optimization4ai_h3_evacuation.cell_types import CellType
 
 
 class DistanceMap:
@@ -13,9 +13,8 @@ class DistanceMap:
     def __init__(
         self,
         grid: ArrayLike,
-        legend: Mapping[str, int],
         lambda_factor: float = 1.5,
-        obstacle_value: float = 500.0,
+        wall_value: float = 500.0,
     ) -> None:
         if lambda_factor <= 1 or not np.isfinite(lambda_factor):
             raise ValueError(f"lambda_factor must be > 1, got {lambda_factor}")
@@ -24,35 +23,30 @@ class DistanceMap:
         if self.grid.ndim != 2:
             raise ValueError(f"grid must be 2D, got {self.grid.ndim}D")
 
-        self.legend = legend
         self.rows, self.cols = self.grid.shape
         self.lambda_factor = float(lambda_factor)
-        self.obstacle_value = float(obstacle_value)
+        self.wall_value = float(wall_value)
         self.distance_map = np.full(
             self.grid.shape,
             np.inf,
             dtype=np.float64,
         )
 
-        exit_code = self.legend["EXIT"]
-        wall_code = self.legend.get("WALL")
-
         heap = []
         for r in range(self.rows):
             for c in range(self.cols):
                 val = self.grid[r, c]
-                if wall_code is not None and val == wall_code:
-                    self.distance_map[r, c] = self.obstacle_value
-                elif val == exit_code:
+                if val == CellType.WALL.value:
+                    self.distance_map[r, c] = self.wall_value
+                elif val == CellType.EXIT.value:
                     self.distance_map[r, c] = 1.0
                     heapq.heappush(heap, (1.0, r, c))
 
-        self._propagate_distances(heap, wall_code)
+        self._propagate_distances(heap)
 
     def _propagate_distances(
         self,
         heap: list[tuple[float, int, int]],
-        wall_code: int | None,
     ) -> None:
         ortho_dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
         diag_dirs = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
@@ -66,7 +60,7 @@ class DistanceMap:
                 nr, nc = row + dr, col + dc
                 if not self._is_valid_position(nr, nc):
                     continue
-                if wall_code is not None and self.grid[nr, nc] == wall_code:
+                if self.grid[nr, nc] == CellType.WALL.value:
                     continue
                 new_dist = current_dist + 1.0
                 if new_dist < self.distance_map[nr, nc]:
@@ -77,7 +71,12 @@ class DistanceMap:
                 nr, nc = row + dr, col + dc
                 if not self._is_valid_position(nr, nc):
                     continue
-                if wall_code is not None and self.grid[nr, nc] == wall_code:
+                if self.grid[nr, nc] == CellType.WALL.value:
+                    continue
+                if (
+                    self.grid[row + dr, col] == CellType.WALL.value
+                    or self.grid[row, col + dc] == CellType.WALL.value
+                ):
                     continue
                 new_dist = current_dist + self.lambda_factor
                 if new_dist < self.distance_map[nr, nc]:
