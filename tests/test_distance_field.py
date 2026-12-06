@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from optimization4ai_h3_evacuation.cell_types import CellType, LEGEND
+from optimization4ai_h3_evacuation.cell_types import CellType
 from optimization4ai_h3_evacuation.distance_field import DistanceMap
 
 
@@ -18,7 +18,6 @@ class DistanceMapTests(unittest.TestCase):
 
         distance_map = DistanceMap(
             grid,
-            LEGEND,
             lambda_factor=3.0,
         ).distance_map
 
@@ -41,7 +40,6 @@ class DistanceMapTests(unittest.TestCase):
 
         distance_map = DistanceMap(
             grid,
-            LEGEND,
             lambda_factor=1.5,
         ).distance_map
 
@@ -67,7 +65,7 @@ class DistanceMapTests(unittest.TestCase):
             dtype=np.uint8,
         )
 
-        distance_map = DistanceMap(grid, LEGEND).distance_map
+        distance_map = DistanceMap(grid).distance_map
 
         np.testing.assert_array_equal(
             distance_map,
@@ -84,7 +82,7 @@ class DistanceMapTests(unittest.TestCase):
             dtype=np.uint8,
         )
 
-        distance_map = DistanceMap(grid, LEGEND).distance_map
+        distance_map = DistanceMap(grid).distance_map
 
         np.testing.assert_array_equal(
             distance_map,
@@ -93,6 +91,50 @@ class DistanceMapTests(unittest.TestCase):
                 [2.0, 500.0, np.inf],
                 [3.0, 500.0, np.inf],
             ],
+        )
+
+    def test_impassable_diagonal_wall_fix_reroutes_around_single_corner_wall(self):
+        """Diagonal movement across a wall corner must be blocked, forcing a long orthogonal route"""
+        grid = np.array(
+            [
+                [CellType.EXIT, CellType.WALL],
+                [CellType.FREE, CellType.FREE],
+            ],
+            dtype=np.uint8
+        )
+
+        distance_map = DistanceMap(grid, lambda_factor=1.5).distance_map
+
+        # WITHOUT corner fix: (0,0) -> (1,1) diagonally would be 1.0 + 1.5 = 2.5
+        # WITH corner fix: diagonal (0,0) -> (1,1) is blocked by (0,1) WALL.
+        # Path MUST go (0,0) -> (1,0) [2.0] -> (1,1) [3.0].
+        np.testing.assert_array_equal(
+            distance_map,
+            [
+                [1.0, 500.0],
+                [2.0, 3.0]
+            ]
+        )
+
+    def test_impassable_diagonal_wall_fix_blocks_touching_wall_corners(self):
+        """Diagonal movement between two touching wall corners must be completely blocked."""
+        grid = np.array(
+            [
+                [CellType.EXIT, CellType.WALL],
+                [CellType.WALL, CellType.FREE]
+            ],
+            dtype=np.uint8
+        )
+
+        distance_map = DistanceMap(grid).distance_map
+
+        # (1,1) cannot step diagonally to (0,0) because both (0,1) and (1,0) are WALLs.
+        np.testing.assert_array_equal(
+            distance_map,
+            [
+                [1.0, 500.0],
+                [500.0, np.inf]
+            ]
         )
 
 
