@@ -4,7 +4,7 @@ import heapq
 
 import numpy as np
 from numpy.typing import ArrayLike
-from optimization4ai_h3_evacuation.cell_types import CellType
+from gp_ca_evacuation.cell_types import CellType
 
 
 class DistanceMap:

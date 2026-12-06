@@ -4,8 +4,8 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from optimization4ai_h3_evacuation.distance_field import DistanceMap
-from optimization4ai_h3_evacuation.geometry_io import (
+from gp_ca_evacuation.distance_field import DistanceMap
+from gp_ca_evacuation.geometry_io import (
     load_geometry_csv,
     save_distance_map_csv,
 )

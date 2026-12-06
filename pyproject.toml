@@ -1,7 +1,7 @@
 [project]
-name = "optimization4ai-h3-evacuation"
+name = "gp-ca-evacuation"
 version = "0.1.0"
-description = "Add your description here"
+description = "Evolving a rule with GP to optimize pedestrian evacuation from a building floor."
 readme = "README.md"
 authors = [
     { name = "Marco Bidoli", email = "marco.bidoli@gmail.com" }
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-optimization4ai-h3-evacuation = "optimization4ai_h3_evacuation:main"
+gp-ca-evacuation = "gp_ca_evacuation:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]

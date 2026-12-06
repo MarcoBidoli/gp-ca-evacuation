@@ -2,8 +2,8 @@ import unittest
 
 import numpy as np
 
-from optimization4ai_h3_evacuation.cell_types import CellType
-from optimization4ai_h3_evacuation.distance_field import DistanceMap
+from gp_ca_evacuation.cell_types import CellType
+from gp_ca_evacuation.distance_field import DistanceMap
 
 
 class DistanceMapTests(unittest.TestCase):
