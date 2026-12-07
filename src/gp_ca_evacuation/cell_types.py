@@ -6,4 +6,4 @@ class CellType(IntEnum):
     WALL = 1
     OBSTACLE = 2
     EXIT = 3
-    PERSON = 4
+    PEDESTRIAN = 4
