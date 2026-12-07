@@ -1,9 +1,11 @@
 """Weighted shortest-path distances from exit cells across a grid."""
 
 import heapq
+from collections.abc import Collection
 
 import numpy as np
 from numpy.typing import ArrayLike
+
 from gp_ca_evacuation.cell_types import CellType
 
 
@@ -85,6 +87,23 @@ class DistanceMap:
 
     def _is_valid_position(self, row: int, col: int) -> bool:
         return 0 <= row < self.rows and 0 <= col < self.cols
+
+    def get_cell_type(self, coord: tuple[int, int]) -> CellType:
+        row, col = coord
+        if self._is_valid_position(row, col):
+            return CellType(int(self.grid[row, col]))
+        raise IndexError(f"({row}, {col}) out of bounds")
+
+    def get_coordinates_for_cell_types(
+        self,
+        cell_types: Collection[CellType],
+    ) -> list[tuple[int, int]]:
+        cell_values = [cell_type.value for cell_type in cell_types]
+        matching_coordinates = np.argwhere(np.isin(self.grid, cell_values))
+        return [
+            (int(row), int(col))
+            for row, col in matching_coordinates
+        ]
 
     def get_distance(self, coord: tuple[int, int]) -> float:
         row, col = coord

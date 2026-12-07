@@ -7,6 +7,30 @@ from gp_ca_evacuation.distance_field import DistanceMap
 
 
 class DistanceMapTests(unittest.TestCase):
+    def test_exposes_cell_types_and_matching_coordinates(self):
+        grid = np.array(
+            [
+                [CellType.EXIT, CellType.FREE, CellType.OBSTACLE],
+                [CellType.WALL, CellType.FREE, CellType.PEDESTRIAN],
+            ],
+            dtype=np.uint8,
+        )
+        distance_map = DistanceMap(grid)
+
+        self.assertEqual(distance_map.get_cell_type((0, 2)), CellType.OBSTACLE)
+        self.assertEqual(
+            distance_map.get_coordinates_for_cell_types(
+                [CellType.FREE, CellType.OBSTACLE]
+            ),
+            [(0, 1), (0, 2), (1, 1)],
+        )
+
+    def test_cell_type_lookup_rejects_out_of_bounds_coordinates(self):
+        distance_map = DistanceMap(np.array([[CellType.FREE]], dtype=np.uint8))
+
+        with self.assertRaises(IndexError):
+            distance_map.get_cell_type((1, 0))
+
     def test_propagates_orthogonal_distances_without_crossing_walls(self):
         grid = np.array(
             [
