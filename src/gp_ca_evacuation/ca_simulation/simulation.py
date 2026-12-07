@@ -7,6 +7,17 @@ from gp_ca_evacuation.ca_simulation.pedestrian import Pedestrian
 from gp_ca_evacuation.cell_types import CellType
 from gp_ca_evacuation.distance_field import DistanceMap
 
+Position = tuple[int, int] # type alias
+
+
+def _select_best_target(
+    candidates: list[Position],
+    distance_map: np.ndarray,
+) -> Position | None:
+    if not candidates:
+        return None
+    return min(candidates, key=lambda position: distance_map[position])
+
 
 class CAFloorSimulation:
     def __init__(
@@ -93,3 +104,84 @@ class CAFloorSimulation:
             Pedestrian(id=next_id + offset, position=position)
             for offset, position in enumerate(new_positions)
         )
+
+    def step(self) -> None:
+        # setting pedestrians on an exit cell as evacuated
+        for pedestrian in self.pedestrians:
+            if not pedestrian.evacuated and self.floor_map.get_cell_type(
+                pedestrian.position
+            ) == CellType.EXIT:
+                pedestrian.evacuated = True
+
+        active_pedestrians_indices = [
+            index
+            for index, pedestrian in enumerate(self.pedestrians)
+            if not pedestrian.evacuated
+        ]
+        occupied_positions = {
+            self.pedestrians[index].position: index for index in active_pedestrians_indices
+        }
+        proposals: dict[int, Position] = {}
+
+        # computing for each active pedestrian the target position of this step
+        for index in active_pedestrians_indices:
+            pedestrian = self.pedestrians[index]
+            row, col = pedestrian.position
+            neighbors = [
+                (row + row_offset, col + col_offset)
+                for row_offset in (-1, 0, 1)
+                for col_offset in (-1, 0, 1)
+                if (row_offset, col_offset) != (0, 0) # skip current position
+                and 0 <= row + row_offset < self.floor_map.rows
+                and 0 <= col + col_offset < self.floor_map.cols
+            ]
+            valid_targets = [
+                position
+                for position in neighbors
+                if position in occupied_positions
+                or self.floor_map.get_cell_type(position)
+                in (CellType.FREE, CellType.OBSTACLE, CellType.EXIT)
+            ]
+            target = _select_best_target(
+                valid_targets,
+                self.floor_map.distance_map,
+            )
+            if (
+                target is not None
+                and self.floor_map.get_distance(target)
+                < self.floor_map.get_distance(pedestrian.position)
+            ):
+                proposals[index] = target
+
+        # random conflicts resolution
+        contenders_by_target: dict[Position, list[int]] = {}
+        for index, target in proposals.items():
+            contenders_by_target.setdefault(target, []).append(index)
+        selected_moves: dict[int, Position] = {}
+        for target, contenders in contenders_by_target.items():
+            winner = (
+                int(self.rng.choice(contenders))
+                if len(contenders) > 1
+                else contenders[0]
+            )
+            selected_moves[winner] = target
+
+        # prunes moves that target a cell currently occupied by a pedestrian who is not moving
+        while True:
+            blocked_indices = [
+                index
+                for index, target in selected_moves.items()
+                if target in occupied_positions
+                and occupied_positions[target] not in selected_moves
+            ]
+            if not blocked_indices:
+                break
+            for index in blocked_indices:
+                del selected_moves[index]
+
+        # final position update
+        for index, target in selected_moves.items():
+            pedestrian = self.pedestrians[index]
+            pedestrian.position = target
+            if self.floor_map.get_cell_type(target) == CellType.EXIT:
+                pedestrian.evacuated = True
