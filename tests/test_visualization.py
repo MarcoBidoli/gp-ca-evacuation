@@ -11,7 +11,9 @@ from gp_ca_evacuation.visualization import (
 )
 
 
-def test_pygame_visualizer_draws_grid_distances_and_array_positions() -> None:
+def test_pygame_visualizer_draws_grid_distances_and_array_positions(
+    monkeypatch,
+) -> None:
     grid = np.array(
         [
             [CellType.EXIT, CellType.WALL],
@@ -27,12 +29,52 @@ def test_pygame_visualizer_draws_grid_distances_and_array_positions() -> None:
         cell_size=12,
     )
     surface = pygame.Surface((24, 24))
+    font_sizes = []
+    pygame_font = pygame.font.Font
+
+    def create_font(path, size):
+        font_sizes.append(size)
+        return pygame_font(path, 1)
+
+    monkeypatch.setattr(pygame.font, "Font", create_font)
 
     visualizer.draw(surface)
 
-    assert surface.get_at((10, 10))[:3] == CELL_COLORS[CellType.EXIT]
-    assert surface.get_at((22, 10))[:3] == CELL_COLORS[CellType.WALL]
+    assert surface.get_at((1, 1))[:3] == CELL_COLORS[CellType.EXIT]
+    assert surface.get_at((13, 1))[:3] == CELL_COLORS[CellType.WALL]
     assert surface.get_at((18, 18))[:3] == PEDESTRIAN_COLOR
+    assert font_sizes == [20]
+
+
+def test_default_window_uses_double_cell_size(monkeypatch) -> None:
+    grid = np.zeros((2, 3), dtype=np.uint8)
+    visualizer = PygameVisualizer(grid)
+    window_sizes = []
+    monkeypatch.setattr(pygame, "init", lambda: None)
+    monkeypatch.setattr(pygame, "quit", lambda: None)
+    monkeypatch.setattr(
+        pygame.display,
+        "set_mode",
+        lambda size: window_sizes.append(size) or object(),
+    )
+    monkeypatch.setattr(pygame.display, "set_caption", lambda caption: None)
+    monkeypatch.setattr(pygame.display, "flip", lambda: None)
+    monkeypatch.setattr(
+        pygame.event,
+        "get",
+        lambda: [pygame.event.Event(pygame.QUIT)],
+    )
+
+    class Clock:
+        def tick(self, fps):
+            pass
+
+    monkeypatch.setattr(pygame.time, "Clock", Clock)
+    monkeypatch.setattr(visualizer, "draw", lambda surface: None)
+
+    visualizer.run()
+
+    assert window_sizes == [(96, 64)]
 
 
 def test_visualizer_cli_loads_geometry_and_computes_distances(

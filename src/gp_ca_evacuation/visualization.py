@@ -14,7 +14,7 @@ from gp_ca_evacuation.geometry_io import load_geometry_csv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FILE = PROJECT_ROOT / "data" / "h3" / "h3_geometry.csv"
-CELL_SIZE = 16
+CELL_SIZE = 32
 CELL_COLORS = {
     CellType.FREE.value: (255, 255, 255),
     CellType.WALL.value: (0, 0, 0),
@@ -86,7 +86,7 @@ class PygameVisualizer:
         if self.distances is not None:
             if not pygame.font.get_init():
                 pygame.font.init()
-            font = pygame.font.Font(None, max(10, self.cell_size // 2))
+            font = pygame.font.Font(None, max(20, self.cell_size // 2))
 
         for row in range(self.grid.shape[0]):
             for col in range(self.grid.shape[1]):
