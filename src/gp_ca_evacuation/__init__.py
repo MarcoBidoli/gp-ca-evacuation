@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import numpy as np
+
 from gp_ca_evacuation.ca_simulation.simulation import CAFloorSimulation
 from gp_ca_evacuation.cell_types import CellType
 from gp_ca_evacuation.geometry_io import load_geometry_csv
@@ -20,7 +22,15 @@ def main() -> None:
     )
     pedestrian_count = int(free_cell_count * INITIAL_PEDESTRIAN_DENSITY)
     emptyroom_simulation.place_pedestrians(pedestrian_count)
-    visualize_room(emptyroom_simulation.geometry_grid, emptyroom_simulation.pedestrians)
+    pedestrian_positions = np.asarray(
+        [pedestrian.position for pedestrian in emptyroom_simulation.pedestrians],
+        dtype=np.int64,
+    ).reshape((-1, 2))
+    visualize_room(
+        emptyroom_simulation.geometry_grid,
+        pedestrian_positions,
+        emptyroom_simulation.floor_map.distance_map,
+    )
 
 if __name__ == "__main__":
     main()
