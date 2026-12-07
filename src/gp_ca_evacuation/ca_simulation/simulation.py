@@ -33,7 +33,7 @@ class CAFloorSimulation:
         num_pedestrians: int,
         cell_types: Collection[CellType] = (CellType.FREE,),
     ) -> None:
-        if num_pedestrians <= 0:
+        if num_pedestrians < 0:
             raise ValueError(
                 f"num_pedestrians must be non-negative, got {num_pedestrians}"
             )
