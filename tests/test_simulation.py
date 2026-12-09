@@ -179,7 +179,11 @@ def test_step_moves_toward_exit_from_boundary():
         ],
         dtype=np.uint8,
     )
-    simulation = CAFloorSimulation(grid, load_existing_pedestrians=True)
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(0),
+    )
     pedestrian = simulation.pedestrians[0]
 
     simulation.step()
@@ -198,6 +202,50 @@ def test_step_stays_when_no_neighbor_improves_the_distance():
     simulation.step()
 
     assert pedestrian.position == (1, 1)
+
+
+@pytest.mark.parametrize(
+    ("seed", "expected_position"),
+    [
+        (2, (0, 1)),
+        (1, (0, 2)),
+    ],
+)
+def test_step_applies_overtaking_probability_on_obstacles(
+    seed: int,
+    expected_position: tuple[int, int],
+):
+    grid = np.array(
+        [[CellType.EXIT, CellType.OBSTACLE, CellType.PEDESTRIAN]],
+        dtype=np.uint8,
+    )
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(seed),
+    )
+    pedestrian = simulation.pedestrians[0]
+
+    simulation.step()
+
+    assert pedestrian.position == expected_position
+
+
+def test_step_random_slowdown_keeps_pedestrian_stationary():
+    grid = np.array(
+        [[CellType.EXIT, CellType.FREE, CellType.PEDESTRIAN]],
+        dtype=np.uint8,
+    )
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(34),
+    )
+    pedestrian = simulation.pedestrians[0]
+
+    simulation.step()
+
+    assert pedestrian.position == (0, 2)
 
 
 def test_step_resolves_target_conflicts_reproducibly_without_overlap():
@@ -238,7 +286,11 @@ def test_step_allows_moves_into_cells_vacated_during_the_same_step():
         ],
         dtype=np.uint8,
     )
-    simulation = CAFloorSimulation(grid, load_existing_pedestrians=True)
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(0),
+    )
 
     simulation.step()
 

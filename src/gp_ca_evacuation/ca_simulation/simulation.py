@@ -8,6 +8,8 @@ from gp_ca_evacuation.cell_types import CellType
 from gp_ca_evacuation.distance_field import DistanceMap
 
 Position = tuple[int, int] # type alias
+_OVERTAKING_PROBABILITY = 0.70
+_SLOWDOWN_PROBABILITY = 0.05
 
 
 def _select_best_target(
@@ -151,6 +153,13 @@ class CAFloorSimulation:
                 and self.floor_map.get_distance(target)
                 < self.floor_map.get_distance(pedestrian.position)
             ):
+                if self.rng.random() < _SLOWDOWN_PROBABILITY:
+                    continue
+                if (
+                    self.floor_map.get_cell_type(target) == CellType.OBSTACLE
+                    and self.rng.random() >= _OVERTAKING_PROBABILITY
+                ):
+                    continue
                 proposals[index] = target
 
         # random conflicts resolution
