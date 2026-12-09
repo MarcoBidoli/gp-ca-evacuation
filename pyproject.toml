@@ -8,13 +8,14 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
-    "matplotlib>=3.11.2",
+    "pygame>=2.6.1",
     "numpy>=2.5.5",
     "pytest>=9.2.0",
 ]
 
 [project.scripts]
 gp-ca-evacuation = "gp_ca_evacuation:main"
+gp-ca-evacuation-visualize = "gp_ca_evacuation.visualization:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
