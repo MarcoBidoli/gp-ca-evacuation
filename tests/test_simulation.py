@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from gp_ca_evacuation.ca_simulation.pedestrian import Pedestrian
 from gp_ca_evacuation.ca_simulation.simulation import CAFloorSimulation
 from gp_ca_evacuation.cell_types import CellType
 
@@ -48,6 +49,8 @@ def test_place_pedestrians_accepts_custom_cell_types():
     )
 
 
+
+
 def test_place_pedestrians_is_seed_reproducible():
     grid = np.array(
         [[CellType.EXIT, CellType.FREE, CellType.OBSTACLE, CellType.FREE]],
@@ -67,6 +70,27 @@ def test_place_pedestrians_is_seed_reproducible():
         pedestrian.position for pedestrian in simulations[1].pedestrians
     ]
     assert first_sim_positions == second_sim_positions
+
+
+def test_adding_pedestrian_with_place_and_load_methods_yields_same_result():
+    grid = np.full((2, 2), CellType.FREE, dtype=np.uint8)
+
+    placed_simulation = CAFloorSimulation(grid.copy(), rng=np.random.default_rng(23))
+    placed_simulation.place_pedestrians(1)
+
+    placed_pos = placed_simulation.pedestrians[0].position
+
+    loaded_grid = grid.copy()
+    loaded_grid[placed_pos] = CellType.PEDESTRIAN
+    loaded_simulation = CAFloorSimulation(
+        loaded_grid,
+        rng=np.random.default_rng(23),
+        load_existing_pedestrians=True,
+    )
+
+    assert [p.position for p in placed_simulation.pedestrians] == [
+        p.position for p in loaded_simulation.pedestrians
+    ]
 
 
 def test_place_pedestrians_rejects_insufficient_capacity_without_partial_changes():
@@ -146,3 +170,135 @@ def test_constructor_does_not_load_prepopulated_pedestrians_by_default():
     simulation = CAFloorSimulation(grid)
 
     assert simulation.pedestrians == []
+
+def test_step_moves_toward_exit_from_boundary():
+    grid = np.array(
+        [
+            [CellType.EXIT, CellType.FREE, CellType.FREE],
+            [CellType.WALL, CellType.FREE, CellType.PEDESTRIAN],
+        ],
+        dtype=np.uint8,
+    )
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(0),
+    )
+    pedestrian = simulation.pedestrians[0]
+
+    simulation.step()
+
+    assert pedestrian.position == (0, 1)
+    assert not pedestrian.evacuated
+
+
+def test_step_stays_when_no_neighbor_improves_the_distance():
+    grid = np.full((3, 3), CellType.WALL, dtype=np.uint8)
+    grid[1, 1] = CellType.FREE
+    simulation = CAFloorSimulation(grid)
+    pedestrian = Pedestrian(id=0, position=(1, 1))
+    simulation.pedestrians.append(pedestrian)
+
+    simulation.step()
+
+    assert pedestrian.position == (1, 1)
+
+
+@pytest.mark.parametrize(
+    ("seed", "expected_position"),
+    [
+        (2, (0, 1)),
+        (1, (0, 2)),
+    ],
+)
+def test_step_applies_overtaking_probability_on_obstacles(
+    seed: int,
+    expected_position: tuple[int, int],
+):
+    grid = np.array(
+        [[CellType.EXIT, CellType.OBSTACLE, CellType.PEDESTRIAN]],
+        dtype=np.uint8,
+    )
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(seed),
+    )
+    pedestrian = simulation.pedestrians[0]
+
+    simulation.step()
+
+    assert pedestrian.position == expected_position
+
+
+def test_step_random_slowdown_keeps_pedestrian_stationary():
+    grid = np.array(
+        [[CellType.EXIT, CellType.FREE, CellType.PEDESTRIAN]],
+        dtype=np.uint8,
+    )
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(34),
+    )
+    pedestrian = simulation.pedestrians[0]
+
+    simulation.step()
+
+    assert pedestrian.position == (0, 2)
+
+
+def test_step_resolves_target_conflicts_reproducibly_without_overlap():
+    grid = np.array(
+        [
+            [CellType.FREE, CellType.EXIT, CellType.FREE]
+        ],
+        dtype=np.uint8
+    )
+    simulations = [
+        CAFloorSimulation(grid, rng=np.random.default_rng(7))
+        for _ in range(2)
+    ]
+    for simulation in simulations:
+        simulation.pedestrians.extend(
+            [
+                Pedestrian(id=0, position=(0, 0)),
+                Pedestrian(id=1, position=(0, 2)),
+            ]
+        )
+
+    for simulation in simulations:
+        simulation.step()
+
+    positions = [
+        [pedestrian.position for pedestrian in simulation.pedestrians]
+        for simulation in simulations
+    ]
+    assert positions[0] == positions[1]
+    assert sum(pedestrian.evacuated for pedestrian in simulations[0].pedestrians) == 1
+    assert len(set(positions[0])) == 2
+
+
+def test_step_allows_moves_into_cells_vacated_during_the_same_step():
+    grid = np.array(
+        [
+            [CellType.EXIT, CellType.PEDESTRIAN, CellType.PEDESTRIAN]
+        ],
+        dtype=np.uint8,
+    )
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(0),
+    )
+
+    simulation.step()
+
+    assert [pedestrian.position for pedestrian in simulation.pedestrians] == [
+        (0, 0),
+        (0, 1),
+    ]
+    assert [pedestrian.evacuated for pedestrian in simulation.pedestrians] == [
+        True,
+        False,
+    ]

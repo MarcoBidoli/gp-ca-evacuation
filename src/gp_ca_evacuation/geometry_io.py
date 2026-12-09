@@ -8,7 +8,7 @@ from numpy.typing import ArrayLike, NDArray
 
 def load_geometry_csv(csv_path: str | Path) -> NDArray[np.uint8]:
     """Load a geometry grid from a comma-separated file."""
-    return np.loadtxt(csv_path, delimiter=",", dtype=np.uint8)
+    return np.loadtxt(csv_path, delimiter=",", dtype=np.uint8, ndmin=2)
 
 
 def save_distance_map_csv(
