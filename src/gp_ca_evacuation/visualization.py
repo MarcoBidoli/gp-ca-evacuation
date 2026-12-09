@@ -1,7 +1,7 @@
 """Pygame visualization for cellular-automaton room maps."""
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -15,8 +15,9 @@ from gp_ca_evacuation.geometry_io import load_geometry_csv
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FILE = PROJECT_ROOT / "data" / "h3" / "h3_geometry.csv"
 
-CELL_SIZE = 52
+CELL_SIZE = 48
 UI_SCALE = 1
+SIMULATION_STEP_INTERVAL_MS = 250
 
 # palette
 BG_COLOR = (39, 39, 42)
@@ -40,7 +41,7 @@ CELL_COLORS = {
 
 
 class PygameVisualizer:
-    """Render a sharp grid and pedestrian positions without CA object coupling."""
+    """Render a grid and pedestrian positions"""
 
     def __init__(
         self,
@@ -92,24 +93,7 @@ class PygameVisualizer:
 
             positions.extend(tuple(position) for position in supplied_positions)
 
-        self.pedestrian_positions = np.asarray(
-            sorted(set(positions)),
-            dtype=np.int64,
-        ).reshape((-1, 2))
-
-        if self.pedestrian_positions.size:
-            rows, cols = self.grid.shape
-            if (
-                (self.pedestrian_positions[:, 0] < 0).any()
-                or (self.pedestrian_positions[:, 0] >= rows).any()
-                or (self.pedestrian_positions[:, 1] < 0).any()
-                or (self.pedestrian_positions[:, 1] >= cols).any()
-            ):
-                raise ValueError("Pedestrian position is outside the grid.")
-
-        self.pedestrian_set: set[tuple[int, int]] = {
-            (int(r), int(c)) for r, c in self.pedestrian_positions
-        }
+        self.set_pedestrian_positions(positions)
 
         self.distances: NDArray[np.float64] | None = None
         if distances is not None:
@@ -121,6 +105,42 @@ class PygameVisualizer:
             tuple[int, str, tuple[int, int, int]],
             pygame.Surface,
         ] = {}
+
+    def set_pedestrian_positions(self, positions: ArrayLike) -> None:
+        """Replace the rendered pedestrian positions with an integer (n, 2) array."""
+        supplied_positions = np.asarray(positions)
+
+        if supplied_positions.ndim == 1 and supplied_positions.size == 0:
+            supplied_positions = np.empty((0, 2), dtype=np.int64)
+
+        if (
+            supplied_positions.ndim != 2
+            or supplied_positions.shape[1] != 2
+            or not np.issubdtype(supplied_positions.dtype, np.integer)
+        ):
+            raise ValueError(
+                "Pedestrian positions must be an integer array of shape (n, 2)."
+            )
+
+        normalized_positions = np.asarray(
+            sorted({(int(row), int(col)) for row, col in supplied_positions}),
+            dtype=np.int64,
+        ).reshape((-1, 2))
+
+        if normalized_positions.size:
+            rows, cols = self.grid.shape
+            if (
+                (normalized_positions[:, 0] < 0).any()
+                or (normalized_positions[:, 0] >= rows).any()
+                or (normalized_positions[:, 1] < 0).any()
+                or (normalized_positions[:, 1] >= cols).any()
+            ):
+                raise ValueError("Pedestrian position is outside the grid.")
+
+        self.pedestrian_positions = normalized_positions
+        self.pedestrian_set = {
+            (int(row), int(col)) for row, col in normalized_positions
+        }
 
     @staticmethod
     def _pedestrian_border_color(
@@ -255,7 +275,7 @@ class PygameVisualizer:
                 width=border_w,
             )
 
-    def run(self) -> None:
+    def run(self, on_step: Callable[[], ArrayLike] | None = None) -> None:
         pygame.init()
 
         try:
@@ -269,6 +289,7 @@ class PygameVisualizer:
             clock = pygame.time.Clock()
             running = True
             needs_redraw = True
+            elapsed_since_step = 0
 
             while running:
                 for event in pygame.event.get():
@@ -285,7 +306,12 @@ class PygameVisualizer:
                     pygame.display.flip()
                     needs_redraw = False
 
-                clock.tick(30)
+                elapsed_since_step += clock.tick(30)
+                if running and on_step is not None:
+                    if elapsed_since_step >= SIMULATION_STEP_INTERVAL_MS:
+                        self.set_pedestrian_positions(on_step())
+                        elapsed_since_step %= SIMULATION_STEP_INTERVAL_MS
+                        needs_redraw = True
 
         finally:
             pygame.quit()
@@ -295,13 +321,14 @@ def visualize_room(
     grid: ArrayLike,
     pedestrian_positions: ArrayLike | None = None,
     distances: ArrayLike | None = None,
+    on_step: Callable[[], ArrayLike] | None = None,
 ) -> None:
     """Display arrays of cell classifications, pedestrian positions, and distances."""
     PygameVisualizer(
         grid,
         pedestrian_positions,
         distances,
-    ).run()
+    ).run(on_step)
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
