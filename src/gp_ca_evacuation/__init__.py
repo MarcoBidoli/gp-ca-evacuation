@@ -2,51 +2,44 @@ from pathlib import Path
 
 import numpy as np
 
-from gp_ca_evacuation.ca_simulation.simulation import CAFloorSimulation
 from gp_ca_evacuation.cell_types import CellType
+from gp_ca_evacuation.experiments.runner import run_simulation
 from gp_ca_evacuation.geometry_io import load_geometry_csv
-from gp_ca_evacuation.visualization import visualize_room
+from gp_ca_evacuation.gp.baseline import (
+    crowd_aware_score,
+    minimum_distance_score,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 EMPTYROOM_GEOMETRY_FILE = PROJECT_ROOT / "data" / "emptyroom" / "emptyroom_geometry.csv"
 
 INITIAL_PEDESTRIAN_DENSITY = 0.05
+BASELINE_SEED = 0
+MAX_SIMULATION_STEPS = 1000
 
 
 def main() -> None:
     geometry = load_geometry_csv(EMPTYROOM_GEOMETRY_FILE)
-    emptyroom_simulation = CAFloorSimulation(geometry)
-    free_cell_count = len(
-        emptyroom_simulation.floor_map.get_coordinates_for_cell_types((CellType.FREE,))
-    )
+    free_cell_count = int(np.count_nonzero(geometry == CellType.FREE))
     pedestrian_count = int(free_cell_count * INITIAL_PEDESTRIAN_DENSITY)
-    emptyroom_simulation.place_pedestrians(pedestrian_count)
-
-    def advance_simulation() -> np.ndarray:
-        if any(
-            not pedestrian.evacuated
-            for pedestrian in emptyroom_simulation.pedestrians
-        ):
-            emptyroom_simulation.step()
-        return np.asarray(
-            [
-                pedestrian.position
-                for pedestrian in emptyroom_simulation.pedestrians
-                if not pedestrian.evacuated
-            ],
-            dtype=np.int64, # when everyone evac avoids np.asarray([]) returning a np.float64
-        ).reshape((-1, 2)) # same here avoiding [] == 1D array with shape (0,)
-
-    pedestrian_positions = np.asarray(
-        [pedestrian.position for pedestrian in emptyroom_simulation.pedestrians],
-        dtype=np.int64,
-    ).reshape((-1, 2))
-    visualize_room(
-        emptyroom_simulation.geometry_grid,
-        pedestrian_positions,
-        emptyroom_simulation.floor_map.distance_map,
-        on_step=advance_simulation,
-    )
+    for label, score_func in (
+        ("Minimum-distance", minimum_distance_score),
+        ("Crowd-aware", crowd_aware_score),
+    ):
+        result = run_simulation(
+            grid=geometry,
+            num_pedestrians=pedestrian_count,
+            score_func=score_func,
+            seed=BASELINE_SEED,
+            max_steps=MAX_SIMULATION_STEPS,
+        )
+        final_metrics = result.metrics[-1]
+        print(
+            f"{label}: status={result.status}, "
+            f"evacuation_time={result.evacuation_time}, "
+            f"stranded_count={result.stranded_count}, "
+            f"total_waiting_time={final_metrics.total_waiting_time}"
+        )
 
 if __name__ == "__main__":
     main()
