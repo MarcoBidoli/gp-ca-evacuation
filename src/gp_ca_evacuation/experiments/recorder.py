@@ -13,6 +13,7 @@ class SimulationMetrics:
     evacuated_count: int
     remaining_count: int
     evacuation_percentage: float
+    blocked_ratio: float
     average_waiting_time: float
     total_waiting_time: int
     average_distance_to_exit: float
@@ -70,6 +71,7 @@ class SimulationRecorder:
                 evacuation_percentage=(
                     100.0 * evacuated_count / total_count if total_count else 100.0
                 ),
+                blocked_ratio=self.simulation.last_blocked_ratio,
                 average_waiting_time=average_waiting_time,
                 total_waiting_time=sum(
                     pedestrian.cumulative_waiting_time for pedestrian in pedestrians
