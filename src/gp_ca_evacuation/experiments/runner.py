@@ -23,7 +23,7 @@ def run_simulation(
         score_func=score_func,
     )
     if num_pedestrians is None:
-        simulation.load_pedestrians_from_grid(grid)
+        simulation.load_pedestrians_from_grid()
     else:
         simulation.place_pedestrians(num_pedestrians)
     recorder = SimulationRecorder(simulation)
