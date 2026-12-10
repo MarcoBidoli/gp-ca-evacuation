@@ -6,6 +6,7 @@ class Pedestrian:
 	id: int
 	position: tuple[int, int]
 	evacuated: bool = False
+	cumulative_waiting_time: int = 0
 	path: list[tuple[int, int]] = field(init=False)
 
 	def __post_init__(self) -> None:
