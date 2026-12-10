@@ -13,6 +13,7 @@ from gp_ca_evacuation.gp.baseline import (
     crowd_aware_score,
     minimum_distance_score,
 )
+from gp_ca_evacuation.visualization import visualize_room
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 EMPTYROOM_GEOMETRY_FILE = PROJECT_ROOT / "data" / "emptyroom" / "emptyroom_geometry.csv"
@@ -25,6 +26,7 @@ MAX_SIMULATION_STEPS = 1000
 
 
 def _print_debug_paths(label: str, result: SimulationResult) -> None:
+    DEBUG_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
     with DEBUG_LOG_FILE.open("a", encoding="utf-8") as log_file:
         for step_index, metric in enumerate(result.metrics):
             print(f"{label} step={metric.step}", file=log_file)
@@ -54,16 +56,23 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Write each pedestrian's path at every step to debug.log.",
     )
+    parser.add_argument(
+        "--visualize",
+        action="store_true",
+        help="Replay each simulation in a Pygame window.",
+    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     args = build_argument_parser().parse_args(argv)
     if args.debug:
+        DEBUG_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         DEBUG_LOG_FILE.write_text("", encoding="utf-8")
     geometry = load_geometry_csv(CLASSROOM_GEOMETRY_FILE)
     distance_map = DistanceMap(geometry)
-    _print_distance_map(distance_map.distance_map)
+    if args.debug:
+        _print_distance_map(distance_map.distance_map)
     free_cell_count = int(np.count_nonzero(geometry == CellType.FREE))
     pedestrian_count = int(free_cell_count * INITIAL_PEDESTRIAN_DENSITY)
     for label, score_func in (
@@ -79,6 +88,32 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
         if args.debug:
             _print_debug_paths(label, result)
+        if args.visualize:
+            histories = list(result.trajectories.values())
+            exit_positions = {
+                tuple(position)
+                for position in np.argwhere(geometry == CellType.EXIT)
+            }
+            frame_index = 0
+
+            def next_positions() -> list[tuple[int, int]]:
+                nonlocal frame_index
+                frame_index += 1
+                return [
+                    history[min(frame_index, len(history) - 1)]
+                    for history in histories
+                    if not any(
+                        position in exit_positions
+                        for position in history[:frame_index]
+                    )
+                ]
+
+            visualize_room(
+                geometry,
+                pedestrian_positions=[history[0] for history in histories],
+                distances=distance_map.distance_map,
+                on_step=next_positions,
+            )
         final_metrics = result.metrics[-1]
         print(
             f"{label}: status={result.status}, "
@@ -86,6 +121,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             f"stranded_count={result.stranded_count}, "
             f"total_waiting_time={final_metrics.total_waiting_time}"
         )
+
 
 if __name__ == "__main__":
     main()
