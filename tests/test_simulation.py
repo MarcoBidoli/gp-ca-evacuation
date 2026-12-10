@@ -21,10 +21,28 @@ def test_place_pedestrians_uses_free_cells_by_default_without_changing_geometry(
 
     assert len(simulation.pedestrians) == 2
     assert len({pedestrian.position for pedestrian in simulation.pedestrians}) == 2
+    assert {
+        pedestrian.position for pedestrian in simulation.pedestrians
+    } <= {(0, 1), (1, 1), (1, 2)}
+    assert simulation.floor_map.get_cell_type((1, 2)) == CellType.FREE
+    np.testing.assert_array_equal(grid, original_grid)
+
+
+def test_place_pedestrians_converts_predefined_cells_before_placement():
+    grid = np.array(
+        [[CellType.EXIT, CellType.PEDESTRIAN, CellType.FREE]],
+        dtype=np.uint8,
+    )
+    original_grid = grid.copy()
+    simulation = CAFloorSimulation(grid, rng=np.random.default_rng(0))
+
+    simulation.place_pedestrians(2)
+
     assert {pedestrian.position for pedestrian in simulation.pedestrians} == {
         (0, 1),
-        (1, 1),
+        (0, 2),
     }
+    assert simulation.floor_map.get_cell_type((0, 1)) == CellType.FREE
     np.testing.assert_array_equal(grid, original_grid)
 
 
@@ -132,6 +150,10 @@ def test_constructor_loads_prepopulated_pedestrians_when_enabled(
     assert [pedestrian.position for pedestrian in simulation.pedestrians] == (
         pedestrian_positions
     )
+    assert all(
+        simulation.floor_map.get_cell_type(position) == CellType.FREE
+        for position in pedestrian_positions
+    )
     np.testing.assert_array_equal(grid, original_grid)
 
 def test_load_pedestrians_from_grid_adds_only_new_positions_without_duplicates():
@@ -185,11 +207,13 @@ def test_step_moves_toward_exit_from_boundary():
         rng=np.random.default_rng(0),
     )
     pedestrian = simulation.pedestrians[0]
+    pedestrian.cumulative_waiting_time = 2
 
     simulation.step()
 
     assert pedestrian.position == (0, 1)
     assert pedestrian.path == [(1, 2), (0, 1)]
+    assert pedestrian.cumulative_waiting_time == 2
     assert not pedestrian.evacuated
 
 
@@ -210,6 +234,39 @@ def test_step_stays_when_no_neighbor_improves_the_distance():
 
     assert pedestrian.position == (1, 1)
     assert pedestrian.path == [(1, 1), (1, 1)]
+    assert pedestrian.cumulative_waiting_time == 1
+    simulation.step()
+    assert pedestrian.cumulative_waiting_time == 2
+
+
+def test_custom_score_can_choose_a_candidate_with_negative_geodesic_progress():
+    grid = np.full((5, 5), CellType.FREE, dtype=np.uint8)
+    grid[2, 0] = CellType.EXIT
+    grid[2, 2] = CellType.PEDESTRIAN
+    seen_delta_s: list[float] = []
+
+    def prefer_backtracking(
+        delta_s: float,
+        density_local: float,
+        density_exit: float,
+        t_wait: float,
+    ) -> float:
+        seen_delta_s.append(delta_s)
+        return -delta_s
+
+    simulation = CAFloorSimulation(
+        grid,
+        rng=np.random.default_rng(0),
+        score_func=prefer_backtracking,
+        load_existing_pedestrians=True,
+    )
+    pedestrian = simulation.pedestrians[0]
+    starting_distance = simulation.floor_map.get_distance(pedestrian.position)
+
+    simulation.step()
+
+    assert any(delta_s < 0 for delta_s in seen_delta_s)
+    assert simulation.floor_map.get_distance(pedestrian.position) > starting_distance
 
 
 def test_step_does_not_record_pedestrian_after_evacuation():
@@ -277,6 +334,7 @@ def test_step_random_slowdown_keeps_pedestrian_stationary():
     simulation.step()
 
     assert pedestrian.position == (0, 2)
+    assert pedestrian.cumulative_waiting_time == 1
 
 
 def test_step_resolves_target_conflicts_reproducibly_without_overlap():
@@ -307,6 +365,10 @@ def test_step_resolves_target_conflicts_reproducibly_without_overlap():
     ]
     assert positions[0] == positions[1]
     assert sum(pedestrian.evacuated for pedestrian in simulations[0].pedestrians) == 1
+    assert sum(
+        pedestrian.cumulative_waiting_time
+        for pedestrian in simulations[0].pedestrians
+    ) == 1
     assert len(set(positions[0])) == 2
 
 
