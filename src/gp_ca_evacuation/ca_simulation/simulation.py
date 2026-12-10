@@ -194,3 +194,7 @@ class CAFloorSimulation:
             pedestrian.position = target
             if self.floor_map.get_cell_type(target) == CellType.EXIT:
                 pedestrian.evacuated = True
+
+        # recording pedestrian path to compute stats later
+        for pedestrian in self.pedestrians:
+            pedestrian.record_position()
