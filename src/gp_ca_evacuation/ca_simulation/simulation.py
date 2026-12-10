@@ -51,9 +51,9 @@ class CAFloorSimulation:
         rng: np.random.Generator | None = None,
         score_func: ScoreFunction = minimum_distance_score,
     ) -> None:
-        self.geometry_grid = grid
+        self.geometry_grid = np.array(grid, copy=True)
         self.floor_map = DistanceMap(
-            grid=grid,
+            grid=self.geometry_grid,
             lambda_factor=map_lambda_factor,
             wall_value=map_wall_value,
         )
@@ -75,19 +75,18 @@ class CAFloorSimulation:
             raise ValueError(
                 f"num_pedestrians must be non-negative, got {num_pedestrians}"
             )
+        self.floor_map.grid[
+            self.floor_map.grid == CellType.PEDESTRIAN.value
+        ] = CellType.FREE.value
         if num_pedestrians == 0: # nothing to do
             return
 
         candidate_positions = self.floor_map.get_coordinates_for_cell_types(cell_types)
-        existing_map_pedestrians = set(
-            self.floor_map.get_coordinates_for_cell_types((CellType.PEDESTRIAN,))
-        )
         occupied_positions = {pedestrian.position for pedestrian in self.pedestrians}
         available_positions = [
             position
             for position in candidate_positions
-            if position not in existing_map_pedestrians
-            and position not in occupied_positions
+            if position not in occupied_positions
         ]
         if num_pedestrians > len(available_positions):
             raise ValueError(
@@ -131,6 +130,8 @@ class CAFloorSimulation:
             Pedestrian(id=next_id + offset, position=position)
             for offset, position in enumerate(new_positions)
         )
+        for position in pedestrian_positions:
+            self.floor_map.grid[position] = CellType.FREE.value
 
     def step(self) -> None:
         # setting pedestrians on an exit cell as evacuated

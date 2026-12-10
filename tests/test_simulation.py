@@ -21,10 +21,28 @@ def test_place_pedestrians_uses_free_cells_by_default_without_changing_geometry(
 
     assert len(simulation.pedestrians) == 2
     assert len({pedestrian.position for pedestrian in simulation.pedestrians}) == 2
+    assert {
+        pedestrian.position for pedestrian in simulation.pedestrians
+    } <= {(0, 1), (1, 1), (1, 2)}
+    assert simulation.floor_map.get_cell_type((1, 2)) == CellType.FREE
+    np.testing.assert_array_equal(grid, original_grid)
+
+
+def test_place_pedestrians_converts_predefined_cells_before_placement():
+    grid = np.array(
+        [[CellType.EXIT, CellType.PEDESTRIAN, CellType.FREE]],
+        dtype=np.uint8,
+    )
+    original_grid = grid.copy()
+    simulation = CAFloorSimulation(grid, rng=np.random.default_rng(0))
+
+    simulation.place_pedestrians(2)
+
     assert {pedestrian.position for pedestrian in simulation.pedestrians} == {
         (0, 1),
-        (1, 1),
+        (0, 2),
     }
+    assert simulation.floor_map.get_cell_type((0, 1)) == CellType.FREE
     np.testing.assert_array_equal(grid, original_grid)
 
 
@@ -131,6 +149,10 @@ def test_constructor_loads_prepopulated_pedestrians_when_enabled(
     )
     assert [pedestrian.position for pedestrian in simulation.pedestrians] == (
         pedestrian_positions
+    )
+    assert all(
+        simulation.floor_map.get_cell_type(position) == CellType.FREE
+        for position in pedestrian_positions
     )
     np.testing.assert_array_equal(grid, original_grid)
 
