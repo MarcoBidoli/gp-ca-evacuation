@@ -9,9 +9,10 @@ from gp_ca_evacuation.distance_field import DistanceMap
 from gp_ca_evacuation.experiments.recorder import SimulationResult
 from gp_ca_evacuation.experiments.runner import run_simulation
 from gp_ca_evacuation.geometry_io import load_geometry_csv
-from gp_ca_evacuation.gp.baseline import (
-    crowd_aware_score,
-    minimum_distance_score,
+from gp_ca_evacuation.gp.baseline_trees import (
+    compile_score_function,
+    create_crowd_aware_tree,
+    create_minimum_distance_tree,
 )
 from gp_ca_evacuation.visualization import visualize_room
 
@@ -76,8 +77,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     free_cell_count = int(np.count_nonzero(geometry == CellType.FREE))
     pedestrian_count = int(free_cell_count * INITIAL_PEDESTRIAN_DENSITY)
     for label, score_func in (
-        ("Minimum-distance", minimum_distance_score),
-        ("Crowd-aware", crowd_aware_score),
+        (
+            "Minimum-distance",
+            compile_score_function(create_minimum_distance_tree()),
+        ),
+        ("Crowd-aware", compile_score_function(create_crowd_aware_tree())),
     ):
         result = run_simulation(
             grid=geometry,
