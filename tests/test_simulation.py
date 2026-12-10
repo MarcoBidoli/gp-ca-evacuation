@@ -189,7 +189,14 @@ def test_step_moves_toward_exit_from_boundary():
     simulation.step()
 
     assert pedestrian.position == (0, 1)
+    assert pedestrian.path == [(1, 2), (0, 1)]
     assert not pedestrian.evacuated
+
+
+def test_pedestrian_path_starts_with_initial_position():
+    pedestrian = Pedestrian(id=0, position=(1, 1))
+
+    assert pedestrian.path == [(1, 1)]
 
 
 def test_step_stays_when_no_neighbor_improves_the_distance():
@@ -202,6 +209,30 @@ def test_step_stays_when_no_neighbor_improves_the_distance():
     simulation.step()
 
     assert pedestrian.position == (1, 1)
+    assert pedestrian.path == [(1, 1), (1, 1)]
+
+
+def test_step_does_not_record_pedestrian_after_evacuation():
+    grid = np.array(
+        [[CellType.EXIT, CellType.FREE, CellType.PEDESTRIAN]],
+        dtype=np.uint8,
+    )
+    simulation = CAFloorSimulation(
+        grid,
+        load_existing_pedestrians=True,
+        rng=np.random.default_rng(0),
+    )
+    pedestrian = simulation.pedestrians[0]
+
+    simulation.step()
+    assert pedestrian.position == (0, 1)
+    assert pedestrian.path == [(0, 2), (0, 1)]
+
+    simulation.step()
+
+    assert pedestrian.position == (0, 0)
+    assert pedestrian.evacuated
+    assert pedestrian.path == [(0, 2), (0, 1)]
 
 
 @pytest.mark.parametrize(
