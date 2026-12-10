@@ -35,8 +35,29 @@ def test_recorder_captures_metrics_and_final_exit_position():
         0.0,
         100.0,
     ]
+    assert [metric.blocked_ratio for metric in result.metrics] == [0.0, 0.0, 0.0]
     assert [metric.average_distance_to_exit for metric in result.metrics] == [
         3.0,
         2.0,
         0.0,
     ]
+
+
+def test_recorder_records_blocked_ratio_for_stationary_and_empty_steps():
+    grid = np.full((3, 3), CellType.WALL)
+    grid[1, 1] = CellType.PEDESTRIAN
+    simulation = CAFloorSimulation(grid, load_existing_pedestrians=True)
+    recorder = SimulationRecorder(simulation)
+    recorder.record(step=0)
+
+    simulation.step()
+    recorder.record(step=1)
+
+    empty_simulation = CAFloorSimulation(np.array([[CellType.EXIT]]))
+    empty_simulation.step()
+    empty_recorder = SimulationRecorder(empty_simulation)
+    empty_recorder.record(step=1)
+
+    assert recorder.metrics[0].blocked_ratio == 0.0
+    assert recorder.metrics[1].blocked_ratio == 1.0
+    assert empty_recorder.metrics[0].blocked_ratio == 0.0

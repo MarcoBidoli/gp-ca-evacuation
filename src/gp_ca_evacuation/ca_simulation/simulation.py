@@ -63,6 +63,7 @@ class CAFloorSimulation:
         self.rng = rng if rng is not None else np.random.default_rng()
         self.score_func = score_func
         self.pedestrians: list[Pedestrian] = []
+        self.last_blocked_ratio = 0.0
         if load_existing_pedestrians:
             self.load_pedestrians_from_grid()
 
@@ -221,6 +222,13 @@ class CAFloorSimulation:
                 break
             for index in blocked_indices:
                 del selected_moves[index]
+
+        active_count = len(active_pedestrians_indices)
+        self.last_blocked_ratio = (
+            (active_count - len(selected_moves)) / active_count
+            if active_count
+            else 0.0
+        )
 
         # final position update
         for index, target in selected_moves.items():

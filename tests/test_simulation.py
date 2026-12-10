@@ -370,6 +370,7 @@ def test_step_resolves_target_conflicts_reproducibly_without_overlap():
         for pedestrian in simulations[0].pedestrians
     ) == 1
     assert len(set(positions[0])) == 2
+    assert simulations[0].last_blocked_ratio == 0.5
 
 
 def test_step_allows_moves_into_cells_vacated_during_the_same_step():
