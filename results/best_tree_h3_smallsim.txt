@@ -1,0 +1,1 @@
+sub(mul(t_wait, delta_s), sub(density_local, t_wait))
