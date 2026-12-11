@@ -172,7 +172,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         evaluation_config = EvaluationConfig(
             geometry_file=geometry_file,
             initial_pedestrian_density=INITIAL_PEDESTRIAN_DENSITY,
-            max_simulation_steps=MAX_SIMULATION_STEPS,
+            # max_simulation_steps=100, #for fast testing, comment before real evole
+            # training_seeds=(42,), # for fast testing, comment before real evole
         )
         pedestrian_count = int(
             np.count_nonzero(geometry == CellType.FREE)
@@ -184,6 +185,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             _print_distance_map(distance_map.distance_map)
         evolution_start = perf_counter()
         population, _ = run_evolution(
+            # population_size=100, # for fast testing, comment before real evole
+            # generations=5, # for fast testing, comment before real evole
             evaluation_config=evaluation_config,
             show_progress=True,
         )
@@ -195,6 +198,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"Best fitness: {best_individual.fitness.values[0]}")
         print(f"Saved best tree: {DEFAULT_TREE_FILE}")
         print(f"Total evolution time: {elapsed_seconds:.2f} seconds")
+
+        # single run with the evolved GP rule
+        _run_and_report(
+            f"Best GP comparison (seed={BASELINE_SEED})",
+            compile_score_function(best_individual),
+            geometry,
+            distance_map.distance_map,
+            debug=args.debug,
+            visualize=args.visualize,
+        )
         return
 
     if args.tree is not None:
