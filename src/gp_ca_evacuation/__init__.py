@@ -26,6 +26,7 @@ from gp_ca_evacuation.visualization import visualize_room
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 EMPTYROOM_GEOMETRY_FILE = PROJECT_ROOT / "data" / "emptyroom" / "emptyroom_geometry.csv"
 CLASSROOM_GEOMETRY_FILE = PROJECT_ROOT / "data" / "classroom" / "classroom_geometry.csv"
+H3_GEOMETRY_FILE = PROJECT_ROOT / "data" / "h3" / "h3_geometry.csv"
 DEFAULT_TREE_FILE = PROJECT_ROOT / "results" / "best_tree.txt"
 DEBUG_LOG_FILE = PROJECT_ROOT / "logs" / "debug.log"
 
@@ -122,7 +123,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run evacuation simulations.")
     parser.add_argument(
         "--scenario",
-        choices=("classroom", "emptyroom"),
+        choices=("classroom", "emptyroom", "h3"),
         default="classroom",
         help="Geometry used for the simulation.",
     )
@@ -167,13 +168,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     geometry_files = {
         "classroom": CLASSROOM_GEOMETRY_FILE,
         "emptyroom": EMPTYROOM_GEOMETRY_FILE,
+        "h3": H3_GEOMETRY_FILE,
     }
     geometry_file = geometry_files[args.scenario]
     geometry = load_geometry_csv(geometry_file)
     evaluation_config = EvaluationConfig(
         geometry_file=geometry_file,
         initial_pedestrian_density=INITIAL_PEDESTRIAN_DENSITY,
-        load_pedestrians_from_geometry=True, # load PEDESTRIAN markers from geometry file for all CLI simulation modes.
+        load_pedestrians_from_geometry=False, # load PEDESTRIAN markers from geometry file for all CLI simulation modes.
         # max_simulation_steps=100, #for fast testing, comment before real evole
         # training_seeds=(42,), # for fast testing, comment before real evole
     )
