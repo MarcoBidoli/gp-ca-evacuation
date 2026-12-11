@@ -80,19 +80,35 @@ def test_variation_respects_max_tree_height(monkeypatch: pytest.MonkeyPatch):
     assert str(mutated) == original
 
 
-def _run_small_evolution(monkeypatch: pytest.MonkeyPatch):
+def _run_small_evolution(
+    monkeypatch: pytest.MonkeyPatch,
+    seed: int | None = None,
+):
     monkeypatch.setattr(
         evolution.evaluation,
         "evaluate_individual",
         lambda individual: (float(len(individual)),),
     )
-    return evolution.run_evolution(population_size=10, generations=3)
+    return evolution.run_evolution(population_size=10, generations=3, seed=seed)
 
 
 def test_evolution_completes(monkeypatch: pytest.MonkeyPatch):
     _, logbook = _run_small_evolution(monkeypatch)
 
     assert logbook.select("gen") == [0, 1, 2, 3]
+
+
+def test_random_seed_reproducibility(monkeypatch: pytest.MonkeyPatch):
+    population, logbook = _run_small_evolution(monkeypatch, seed=123)
+    repeated_population, repeated_logbook = _run_small_evolution(
+        monkeypatch,
+        seed=123,
+    )
+
+    assert [str(individual) for individual in population] == [
+        str(individual) for individual in repeated_population
+    ]
+    assert list(logbook) == list(repeated_logbook)
 
 
 def test_final_population_size_is_preserved(monkeypatch: pytest.MonkeyPatch):

@@ -1,3 +1,4 @@
+import random
 from operator import attrgetter
 from statistics import mean, pstdev
 
@@ -53,6 +54,7 @@ def run_evolution(
     crossover_probability: float = 0.8,
     mutation_probability: float = 0.15,
     elite_count: int = 2,
+    seed: int | None = None,
 ) -> tuple[list[gp.PrimitiveTree], tools.Logbook]:
 
     # params check (you-never-know)
@@ -66,7 +68,10 @@ def run_evolution(
         raise ValueError("Invalid crossover probability")
     if not 0 <= mutation_probability <= 1:
         raise ValueError("Invalid mutation probability")
-    
+
+    if seed is not None:
+        random.seed(seed)
+
     toolbox = create_toolbox()
     population = toolbox.population(n=population_size)  # type: ignore
 
