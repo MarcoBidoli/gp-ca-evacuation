@@ -1,0 +1,1 @@
+protected_div(add(add(delta_s, add(add(protected_div(density_local, density_exit), add(delta_s, density_exit)), protected_div(density_local, delta_s))), density_exit), density_local)
