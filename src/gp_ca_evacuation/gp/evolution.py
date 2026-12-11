@@ -66,6 +66,7 @@ def run_evolution(
     evaluation_config: evaluation.EvaluationConfig = (
         evaluation.DEFAULT_EVALUATION_CONFIG
     ),
+    show_progress: bool = False,
 ) -> tuple[list[gp.PrimitiveTree], tools.Logbook]:
 
     # params check (you-never-know)
@@ -106,9 +107,30 @@ def run_evolution(
 
     logbook = tools.Logbook()
     logbook.header = ["gen", "nevals", "avg", "std", "min", "max"] # type: ignore
+
+    def record_generation(
+        generation: int,
+        nevals: int,
+        current_population: list[gp.PrimitiveTree],
+    ) -> None:
+        generation_statistics = statistics.compile(current_population)
+        logbook.record(
+            gen=generation,
+            nevals=nevals,
+            **generation_statistics,
+        )
+        if show_progress:
+            print(
+                f"Generation {generation}/{generations}: "
+                f"population={population_size}, evaluated={nevals}, "
+                f"best fitness={generation_statistics['min']:.3f}, "
+                f"average={generation_statistics['avg']:.3f}, "
+                f"std={generation_statistics['std']:.3f}",
+                flush=True,
+            )
+
     nevals = evaluate_invalid(population)
-    # Unpack statistics dict into arguments (avg, std, min, max)
-    logbook.record(gen=0, nevals=nevals, **statistics.compile(population))
+    record_generation(0, nevals, population)
 
     for generation in range(1, generations + 1):
         elites = [
@@ -127,10 +149,6 @@ def run_evolution(
         )
         nevals = evaluate_invalid(offspring)
         population = elites + offspring
-        logbook.record(
-            gen=generation,
-            nevals=nevals,
-            **statistics.compile(population),
-        )
+        record_generation(generation, nevals, population)
 
     return population, logbook

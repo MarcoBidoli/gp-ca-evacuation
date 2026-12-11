@@ -164,7 +164,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     geometry_file = geometry_files[args.scenario]
     geometry = load_geometry_csv(geometry_file)
     distance_map = DistanceMap(geometry)
-    if args.debug:
+    if args.debug and args.mode != "evolve":
         _print_distance_map(distance_map.distance_map)
 
     if args.mode == "evolve":
@@ -173,7 +173,18 @@ def main(argv: Sequence[str] | None = None) -> None:
             initial_pedestrian_density=INITIAL_PEDESTRIAN_DENSITY,
             max_simulation_steps=MAX_SIMULATION_STEPS,
         )
-        population, _ = run_evolution(evaluation_config=evaluation_config)
+        pedestrian_count = int(
+            np.count_nonzero(geometry == CellType.FREE)
+            * evaluation_config.initial_pedestrian_density
+        )
+        print(f"Geometry: {args.scenario} ({geometry_file})", flush=True)
+        print(f"Pedestrians per simulation: {pedestrian_count}", flush=True)
+        if args.debug:
+            _print_distance_map(distance_map.distance_map)
+        population, _ = run_evolution(
+            evaluation_config=evaluation_config,
+            show_progress=True,
+        )
         best_individual = tools.selBest(population, k=1)[0]
         save_tree(best_individual, DEFAULT_TREE_FILE)
         print(f"Scenario: {args.scenario}")
