@@ -54,6 +54,19 @@ def run_evolution(
     mutation_probability: float = 0.15,
     elite_count: int = 2,
 ) -> tuple[list[gp.PrimitiveTree], tools.Logbook]:
+
+    # params check (you-never-know)
+    if population_size < 2:
+        raise ValueError("population_size must be at least 2")
+    if not 0 <= elite_count < population_size:
+        raise ValueError("elite_count must be between 0 and population_size - 1")
+    if generations < 0:
+        raise ValueError("generations cannot be negative")
+    if not 0 <= crossover_probability <= 1:
+        raise ValueError("Invalid crossover probability")
+    if not 0 <= mutation_probability <= 1:
+        raise ValueError("Invalid mutation probability")
+    
     toolbox = create_toolbox()
     population = toolbox.population(n=population_size)  # type: ignore
 
