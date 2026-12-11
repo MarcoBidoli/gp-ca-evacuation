@@ -1,6 +1,7 @@
 from operator import attrgetter
+from statistics import mean, pstdev
 
-from deap import base, creator, gp, tools
+from deap import algorithms, base, creator, gp, tools
 
 from gp_ca_evacuation.gp import evaluation
 
@@ -44,3 +45,63 @@ def create_toolbox() -> base.Toolbox:
     )
 
     return toolbox
+
+
+def run_evolution(
+    population_size: int = 100,
+    generations: int = 50,
+    crossover_probability: float = 0.8,
+    mutation_probability: float = 0.15,
+    elite_count: int = 2,
+) -> tuple[list[gp.PrimitiveTree], tools.Logbook]:
+    toolbox = create_toolbox()
+    population = toolbox.population(n=population_size)  # type: ignore
+
+    # helper to evaluate only newly changed offspring (fitness was invalidated)
+    def evaluate_invalid(individuals: list[gp.PrimitiveTree]) -> int:
+        invalid_individuals = [
+            individual for individual in individuals if not individual.fitness.valid # type: ignore
+        ]
+        fitnesses = toolbox.map(toolbox.evaluate, invalid_individuals)  # type: ignore
+        for individual, fitness in zip(invalid_individuals, fitnesses, strict=True):
+            individual.fitness.values = fitness # type: ignore
+        return len(invalid_individuals)
+
+    statistics = tools.Statistics(
+        lambda individual: individual.fitness.values[0], # remember fitness in DEAP is (value,)
+    )
+    statistics.register("avg", mean)
+    statistics.register("std", pstdev)
+    statistics.register("min", min)
+    statistics.register("max", max)
+
+    logbook = tools.Logbook()
+    logbook.header = ["gen", "nevals", "avg", "std", "min", "max"] # type: ignore
+    nevals = evaluate_invalid(population)
+    # Unpack statistics dict into arguments (avg, std, min, max)
+    logbook.record(gen=0, nevals=nevals, **statistics.compile(population))
+
+    for generation in range(1, generations + 1):
+        elites = [
+            toolbox.clone(individual) # type: ignore
+            for individual in tools.selBest(population, k=elite_count)
+        ]
+        # tournament selection
+        parents = toolbox.select(population, k=population_size - elite_count)  # type: ignore
+
+        # varAnd applies xo and mut in a single step
+        offspring = algorithms.varAnd(
+            parents, # cloned
+            toolbox,
+            crossover_probability, # calls .mate(p1, p2) if xo prob occurs
+            mutation_probability, # calls .mutate(ind) if prob occurs
+        )
+        nevals = evaluate_invalid(offspring)
+        population = elites + offspring
+        logbook.record(
+            gen=generation,
+            nevals=nevals,
+            **statistics.compile(population),
+        )
+
+    return population, logbook

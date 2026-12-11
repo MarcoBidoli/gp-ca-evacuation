@@ -78,3 +78,49 @@ def test_variation_respects_max_tree_height(monkeypatch: pytest.MonkeyPatch):
     assert mutation_parent.height > 6
     assert mutated.height <= 6
     assert str(mutated) == original
+
+
+def _run_small_evolution(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(
+        evolution.evaluation,
+        "evaluate_individual",
+        lambda individual: (float(len(individual)),),
+    )
+    return evolution.run_evolution(population_size=10, generations=3)
+
+
+def test_evolution_completes(monkeypatch: pytest.MonkeyPatch):
+    _, logbook = _run_small_evolution(monkeypatch)
+
+    assert logbook.select("gen") == [0, 1, 2, 3]
+
+
+def test_final_population_size_is_preserved(monkeypatch: pytest.MonkeyPatch):
+    population, _ = _run_small_evolution(monkeypatch)
+
+    assert len(population) == 10
+
+
+def test_final_population_has_valid_fitness(monkeypatch: pytest.MonkeyPatch):
+    population, _ = _run_small_evolution(monkeypatch)
+
+    assert all(individual.fitness.valid for individual in population)
+
+
+def test_logbook_records_required_fields(monkeypatch: pytest.MonkeyPatch):
+    _, logbook = _run_small_evolution(monkeypatch)
+    required_fields = {"gen", "nevals", "avg", "std", "min", "max"}
+
+    assert all(required_fields <= record.keys() for record in logbook)
+
+
+def test_elitism_keeps_best_fitness_from_worsening(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    _, logbook = _run_small_evolution(monkeypatch)
+    best_fitness = logbook.select("min")
+
+    assert all(
+        current <= previous
+        for previous, current in zip(best_fitness, best_fitness[1:])
+    )
