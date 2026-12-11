@@ -1,6 +1,7 @@
 import argparse
 from collections.abc import Sequence
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 from deap import tools
@@ -28,9 +29,9 @@ CLASSROOM_GEOMETRY_FILE = PROJECT_ROOT / "data" / "classroom" / "classroom_geome
 DEFAULT_TREE_FILE = PROJECT_ROOT / "results" / "best_tree.txt"
 DEBUG_LOG_FILE = PROJECT_ROOT / "logs" / "debug.log"
 
-INITIAL_PEDESTRIAN_DENSITY = 0.05
+INITIAL_PEDESTRIAN_DENSITY = 0.10
 BASELINE_SEED = 0
-MAX_SIMULATION_STEPS = 1000
+MAX_SIMULATION_STEPS = 500
 
 
 def _print_debug_paths(label: str, result: SimulationResult) -> None:
@@ -181,16 +182,19 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"Pedestrians per simulation: {pedestrian_count}", flush=True)
         if args.debug:
             _print_distance_map(distance_map.distance_map)
+        evolution_start = perf_counter()
         population, _ = run_evolution(
             evaluation_config=evaluation_config,
             show_progress=True,
         )
         best_individual = tools.selBest(population, k=1)[0]
         save_tree(best_individual, DEFAULT_TREE_FILE)
+        elapsed_seconds = perf_counter() - evolution_start
         print(f"Scenario: {args.scenario}")
         print(f"Best individual: {best_individual}")
         print(f"Best fitness: {best_individual.fitness.values[0]}")
         print(f"Saved best tree: {DEFAULT_TREE_FILE}")
+        print(f"Total evolution time: {elapsed_seconds:.2f} seconds")
         return
 
     if args.tree is not None:

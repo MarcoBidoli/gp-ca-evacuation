@@ -1,6 +1,7 @@
 import random
 from operator import attrgetter
 from statistics import mean, pstdev
+from time import perf_counter
 
 from deap import algorithms, base, creator, gp, tools
 
@@ -112,6 +113,7 @@ def run_evolution(
         generation: int,
         nevals: int,
         current_population: list[gp.PrimitiveTree],
+        generation_start: float,
     ) -> None:
         generation_statistics = statistics.compile(current_population)
         logbook.record(
@@ -120,19 +122,23 @@ def run_evolution(
             **generation_statistics,
         )
         if show_progress:
+            elapsed_seconds = perf_counter() - generation_start
             print(
                 f"Generation {generation}/{generations}: "
                 f"population={population_size}, evaluated={nevals}, "
                 f"best fitness={generation_statistics['min']:.3f}, "
                 f"average={generation_statistics['avg']:.3f}, "
-                f"std={generation_statistics['std']:.3f}",
+                f"std={generation_statistics['std']:.3f}, "
+                f"time={elapsed_seconds:.2f}s",
                 flush=True,
             )
 
+    generation_start = perf_counter()
     nevals = evaluate_invalid(population)
-    record_generation(0, nevals, population)
+    record_generation(0, nevals, population, generation_start)
 
     for generation in range(1, generations + 1):
+        generation_start = perf_counter()
         elites = [
             toolbox.clone(individual) # type: ignore
             for individual in tools.selBest(population, k=elite_count)
@@ -149,6 +155,6 @@ def run_evolution(
         )
         nevals = evaluate_invalid(offspring)
         population = elites + offspring
-        record_generation(generation, nevals, population)
+        record_generation(generation, nevals, population, generation_start)
 
     return population, logbook
