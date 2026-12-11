@@ -63,12 +63,18 @@ def _run_and_report(
     score_func: ScoreFunction,
     geometry: np.ndarray,
     distance_map: np.ndarray,
+    evaluation_config: EvaluationConfig,
     *,
     debug: bool,
     visualize: bool,
 ) -> None:
-    free_cell_count = int(np.count_nonzero(geometry == CellType.FREE))
-    pedestrian_count = int(free_cell_count * INITIAL_PEDESTRIAN_DENSITY)
+    if evaluation_config.load_pedestrians_from_geometry:
+        pedestrian_count = None
+    else:
+        free_cell_count = int(np.count_nonzero(geometry == CellType.FREE))
+        pedestrian_count = int(
+            free_cell_count * evaluation_config.initial_pedestrian_density
+        )
     result = run_simulation(
         grid=geometry,
         num_pedestrians=pedestrian_count,
@@ -164,23 +170,31 @@ def main(argv: Sequence[str] | None = None) -> None:
     }
     geometry_file = geometry_files[args.scenario]
     geometry = load_geometry_csv(geometry_file)
+    evaluation_config = EvaluationConfig(
+        geometry_file=geometry_file,
+        initial_pedestrian_density=INITIAL_PEDESTRIAN_DENSITY,
+        load_pedestrians_from_geometry=True, # load PEDESTRIAN markers from geometry file for all CLI simulation modes.
+        # max_simulation_steps=100, #for fast testing, comment before real evole
+        # training_seeds=(42,), # for fast testing, comment before real evole
+    )
     distance_map = DistanceMap(geometry)
     if args.debug and args.mode != "evolve":
         _print_distance_map(distance_map.distance_map)
 
     if args.mode == "evolve":
-        evaluation_config = EvaluationConfig(
-            geometry_file=geometry_file,
-            initial_pedestrian_density=INITIAL_PEDESTRIAN_DENSITY,
-            # max_simulation_steps=100, #for fast testing, comment before real evole
-            # training_seeds=(42,), # for fast testing, comment before real evole
-        )
-        pedestrian_count = int(
-            np.count_nonzero(geometry == CellType.FREE)
-            * evaluation_config.initial_pedestrian_density
-        )
         print(f"Geometry: {args.scenario} ({geometry_file})", flush=True)
-        print(f"Pedestrians per simulation: {pedestrian_count}", flush=True)
+        # this is just to add the num_pedestrian information - a counter
+        if evaluation_config.load_pedestrians_from_geometry:
+            pedestrian_count = int(
+                np.count_nonzero(geometry == CellType.PEDESTRIAN)
+            )
+            print(f"Pedestrians loaded from geometry: {pedestrian_count}", flush=True)
+        else:
+            pedestrian_count = int(
+                np.count_nonzero(geometry == CellType.FREE)
+                * evaluation_config.initial_pedestrian_density
+            )
+            print(f"Pedestrians per simulation: {pedestrian_count}", flush=True)
         if args.debug:
             _print_distance_map(distance_map.distance_map)
         evolution_start = perf_counter()
@@ -205,6 +219,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             compile_score_function(best_individual),
             geometry,
             distance_map.distance_map,
+            evaluation_config,
             debug=args.debug,
             visualize=args.visualize,
         )
@@ -217,6 +232,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             score_func,
             geometry,
             distance_map.distance_map,
+            evaluation_config,
             debug=args.debug,
             visualize=args.visualize,
         )
@@ -235,6 +251,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             score_func,
             geometry,
             distance_map.distance_map,
+            evaluation_config,
             debug=args.debug,
             visualize=args.visualize,
         )

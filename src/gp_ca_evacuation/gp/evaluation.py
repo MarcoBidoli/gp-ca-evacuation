@@ -25,6 +25,7 @@ class EvaluationConfig:
     training_seeds: tuple[int, ...] = (42, 123, 456, 789, 1024)
     initial_pedestrian_density: float = 0.05
     max_simulation_steps: int = 1000
+    load_pedestrians_from_geometry: bool = False
     lambda_s: float = 5.0
     w_b: float = 16 / 3
 
@@ -86,9 +87,13 @@ def evaluate_individual(
 ) -> tuple[float]:
     score_func: ScoreFunction = gp.compile(expr=individual, pset=pset)
     grid = _load_training_grid(config.geometry_file)
-    num_pedestrians = int(
-        np.count_nonzero(grid == CellType.FREE)
-        * config.initial_pedestrian_density
+    num_pedestrians = (
+        None
+        if config.load_pedestrians_from_geometry
+        else int(
+            np.count_nonzero(grid == CellType.FREE)
+            * config.initial_pedestrian_density
+        )
     )
     results = [
         run_simulation(
