@@ -14,18 +14,22 @@ from gp_ca_evacuation.gp.baseline import ScoreFunction
 from gp_ca_evacuation.gp.primitives import create_primitive_set
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-CLASSROOM_GEOMETRY_FILE = (
-    PROJECT_ROOT / "data" / "classroom" / "classroom_geometry.csv"
-)
-TRAINING_SEEDS = (42, 123, 456, 789, 1024)
-INITIAL_PEDESTRIAN_DENSITY = 0.05
-MAX_SIMULATION_STEPS = 1000
-
-# Fixed weights from baseline runs
-LAMBDA_S = 5.0
-W_B = 16 / 3
-
 pset = create_primitive_set()
+
+
+@dataclass(frozen=True)
+class EvaluationConfig:
+    geometry_file: Path = (
+        PROJECT_ROOT / "data" / "classroom" / "classroom_geometry.csv"
+    )
+    training_seeds: tuple[int, ...] = (42, 123, 456, 789, 1024)
+    initial_pedestrian_density: float = 0.05
+    max_simulation_steps: int = 1000
+    lambda_s: float = 5.0
+    w_b: float = 16 / 3
+
+
+DEFAULT_EVALUATION_CONFIG = EvaluationConfig()
 
 
 @dataclass(frozen=True)
@@ -43,12 +47,15 @@ class EvaluationDiagnostics:
     mean_fitness: float # final average fitness
 
 
-def _components_from_result(result: SimulationResult) -> FitnessComponents:
+def _components_from_result(
+    result: SimulationResult,
+    config: EvaluationConfig,
+) -> FitnessComponents:
     """Converts a simulation result into the three fitness components"""
     evacuation_time = (
         result.evacuation_time
         if result.evacuation_time is not None
-        else MAX_SIMULATION_STEPS
+        else config.max_simulation_steps
     )
     return FitnessComponents(
         evacuation_time=float(evacuation_time),
@@ -56,25 +63,32 @@ def _components_from_result(result: SimulationResult) -> FitnessComponents:
         blocked_ratio_sum=sum(metric.blocked_ratio for metric in result.metrics),
     )
 
-# fitness - lower is better
-def calculate_run_cost(components: FitnessComponents) -> float:
+def calculate_run_cost(
+    components: FitnessComponents,
+    config: EvaluationConfig = DEFAULT_EVALUATION_CONFIG,
+) -> float:
     """Calculates the fitness for one simulation run"""
     return (
         components.evacuation_time
-        + LAMBDA_S * components.stranded_count
-        + W_B * components.blocked_ratio_sum
+        + config.lambda_s * components.stranded_count
+        + config.w_b * components.blocked_ratio_sum
     )
 
+
 @lru_cache(maxsize=1)
-def _load_training_grid():
-    return load_geometry_csv(CLASSROOM_GEOMETRY_FILE)
+def _load_training_grid(geometry_file: Path):
+    return load_geometry_csv(geometry_file)
 
 
-def evaluate_individual(individual: gp.PrimitiveTree) -> tuple[float]:
+def evaluate_individual(
+    individual: gp.PrimitiveTree,
+    config: EvaluationConfig = DEFAULT_EVALUATION_CONFIG,
+) -> tuple[float]:
     score_func: ScoreFunction = gp.compile(expr=individual, pset=pset)
-    grid = _load_training_grid()
+    grid = _load_training_grid(config.geometry_file)
     num_pedestrians = int(
-        np.count_nonzero(grid == CellType.FREE) * INITIAL_PEDESTRIAN_DENSITY
+        np.count_nonzero(grid == CellType.FREE)
+        * config.initial_pedestrian_density
     )
     results = [
         run_simulation(
@@ -82,13 +96,13 @@ def evaluate_individual(individual: gp.PrimitiveTree) -> tuple[float]:
             num_pedestrians=num_pedestrians,
             score_func=score_func,
             seed=seed,
-            max_steps=MAX_SIMULATION_STEPS,
+            max_steps=config.max_simulation_steps,
         )
-        for seed in TRAINING_SEEDS
+        for seed in config.training_seeds
     ]
 
     per_seed_components = {
-        result.seed: _components_from_result(result) for result in results
+        result.seed: _components_from_result(result, config) for result in results
     }
     mean_components = FitnessComponents(
         evacuation_time=mean(
@@ -105,7 +119,7 @@ def evaluate_individual(individual: gp.PrimitiveTree) -> tuple[float]:
         ),
     )
     mean_fitness = mean(
-        calculate_run_cost(components)
+        calculate_run_cost(components, config)
         for components in per_seed_components.values()
     )
     setattr(

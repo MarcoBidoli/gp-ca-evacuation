@@ -10,6 +10,8 @@ from gp_ca_evacuation.experiments.recorder import (
 from gp_ca_evacuation.gp import evaluation
 from gp_ca_evacuation.gp.baseline import ScoreFunction
 from gp_ca_evacuation.gp.evaluation import (
+    DEFAULT_EVALUATION_CONFIG,
+    EvaluationConfig,
     FitnessComponents,
     calculate_run_cost,
     get_evaluation_diagnostics,
@@ -52,9 +54,24 @@ def test_calculate_run_cost_combines_all_fitness_components():
         stranded_count=2.0,
         blocked_ratio_sum=1.5,
     )
+    config = EvaluationConfig(lambda_s=2.0, w_b=3.0)
 
-    assert calculate_run_cost(components) == pytest.approx(
-        10 + 2 * evaluation.LAMBDA_S + 1.5 * evaluation.W_B
+    assert calculate_run_cost(components, config) == pytest.approx(18.5)
+
+
+def test_default_evaluation_config_matches_previous_defaults():
+    assert DEFAULT_EVALUATION_CONFIG == EvaluationConfig(
+        geometry_file=(
+            evaluation.PROJECT_ROOT
+            / "data"
+            / "classroom"
+            / "classroom_geometry.csv"
+        ),
+        training_seeds=(42, 123, 456, 789, 1024),
+        initial_pedestrian_density=0.05,
+        max_simulation_steps=1000,
+        lambda_s=5.0,
+        w_b=16 / 3,
     )
 
 
@@ -66,6 +83,12 @@ def test_evaluate_individual_returns_mean_tuple_and_stores_diagnostics(
     )
     seeds = (42, 123)
     calls: list[tuple[int, int, int]] = []
+    config = EvaluationConfig(
+        geometry_file=evaluation.PROJECT_ROOT / "custom_geometry.csv",
+        training_seeds=seeds,
+        initial_pedestrian_density=0.5,
+        max_simulation_steps=10,
+    )
 
     def fake_run_simulation(
         grid: np.ndarray,
@@ -91,16 +114,18 @@ def test_evaluate_individual_returns_mean_tuple_and_stores_diagnostics(
             blocked_ratios=[0, 1, 1],
         )
 
-    monkeypatch.setattr(evaluation, "TRAINING_SEEDS", seeds)
-    monkeypatch.setattr(evaluation, "INITIAL_PEDESTRIAN_DENSITY", 0.5)
-    monkeypatch.setattr(evaluation, "MAX_SIMULATION_STEPS", 10)
-    monkeypatch.setattr(evaluation, "load_geometry_csv", lambda _: training_grid)
+    def fake_load_geometry(geometry_file):
+        assert geometry_file == config.geometry_file
+        return training_grid
+
+    monkeypatch.setattr(evaluation, "load_geometry_csv", fake_load_geometry)
     monkeypatch.setattr(evaluation, "run_simulation", fake_run_simulation)
 
     pset = create_primitive_set()
     individual = gp.PrimitiveTree.from_string("delta_s", pset)
 
-    fitness = evaluation.evaluate_individual(individual)
+    evaluation._load_training_grid.cache_clear()
+    fitness = evaluation.evaluate_individual(individual, config)
 
     assert fitness == pytest.approx((18.0,))
     assert calls == [(42, 1, 10), (123, 1, 10)]
@@ -120,3 +145,32 @@ def test_evaluate_individual_returns_mean_tuple_and_stores_diagnostics(
     )
 
     assert get_evaluation_diagnostics(individual) is None
+
+
+def test_training_grid_cache_uses_geometry_path(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+):
+    first_path = evaluation.PROJECT_ROOT / "first_geometry.csv"
+    second_path = evaluation.PROJECT_ROOT / "second_geometry.csv"
+    first_grid = np.array([[CellType.EXIT]])
+    second_grid = np.array([[CellType.FREE]])
+    loaded_paths = []
+
+    def fake_load_geometry(geometry_file):
+        loaded_paths.append(geometry_file)
+        return first_grid if geometry_file == first_path else second_grid
+
+    monkeypatch.setattr(evaluation, "load_geometry_csv", fake_load_geometry)
+    evaluation._load_training_grid.cache_clear()
+    request.addfinalizer(evaluation._load_training_grid.cache_clear)
+
+    np.testing.assert_array_equal(
+        evaluation._load_training_grid(first_path),
+        first_grid,
+    )
+    np.testing.assert_array_equal(
+        evaluation._load_training_grid(second_path),
+        second_grid,
+    )
+    assert loaded_paths == [first_path, second_path]

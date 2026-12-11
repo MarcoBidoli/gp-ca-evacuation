@@ -2,6 +2,7 @@ import pytest
 from deap import base, gp
 
 from gp_ca_evacuation.gp import evolution
+from gp_ca_evacuation.gp.evaluation import EvaluationConfig
 
 
 def test_create_toolbox():
@@ -26,17 +27,49 @@ def test_generate_population():
 
 def test_registered_evaluator(monkeypatch: pytest.MonkeyPatch):
     evaluated = []
+    config = EvaluationConfig(training_seeds=(17,))
 
-    def fake_evaluate(individual):
-        evaluated.append(individual)
+    def fake_evaluate(individual, config):
+        evaluated.append((individual, config))
         return (12.5,)
 
     monkeypatch.setattr(evolution.evaluation, "evaluate_individual", fake_evaluate)
-    toolbox = evolution.create_toolbox()
+    toolbox = evolution.create_toolbox(evaluation_config=config)
     individual = toolbox.individual()
 
     assert toolbox.evaluate(individual) == (12.5,)
-    assert evaluated == [individual]
+    default_toolbox = evolution.create_toolbox()
+    default_individual = default_toolbox.individual()
+
+    assert default_toolbox.evaluate(default_individual) == (12.5,)
+    assert evaluated == [
+        (individual, config),
+        (
+            default_individual,
+            evolution.evaluation.DEFAULT_EVALUATION_CONFIG,
+        ),
+    ]
+
+
+def test_run_evolution_passes_evaluation_config(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    config = EvaluationConfig(training_seeds=(17,))
+    received_configs = []
+
+    def fake_evaluate(individual, config):
+        received_configs.append(config)
+        return (float(len(individual)),)
+
+    monkeypatch.setattr(evolution.evaluation, "evaluate_individual", fake_evaluate)
+    evolution.run_evolution(
+        population_size=2,
+        generations=0,
+        elite_count=0,
+        evaluation_config=config,
+    )
+
+    assert received_configs == [config, config]
 
 
 def test_variation_respects_max_tree_height(monkeypatch: pytest.MonkeyPatch):
@@ -87,7 +120,7 @@ def _run_small_evolution(
     monkeypatch.setattr(
         evolution.evaluation,
         "evaluate_individual",
-        lambda individual: (float(len(individual)),),
+        lambda individual, config: (float(len(individual)),),
     )
     return evolution.run_evolution(population_size=10, generations=3, seed=seed)
 

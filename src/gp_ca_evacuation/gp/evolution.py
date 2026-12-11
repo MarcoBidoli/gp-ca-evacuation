@@ -17,7 +17,11 @@ if not hasattr(creator, "Individual"):
     )
 
 
-def create_toolbox() -> base.Toolbox:
+def create_toolbox(
+    evaluation_config: evaluation.EvaluationConfig = (
+        evaluation.DEFAULT_EVALUATION_CONFIG
+    ),
+) -> base.Toolbox:
     toolbox = base.Toolbox()
     pset = evaluation.pset
     max_tree_height = 6
@@ -30,7 +34,11 @@ def create_toolbox() -> base.Toolbox:
         toolbox.expr, # type: ignore
     )
     toolbox.register("population", tools.initRepeat, list, toolbox.individual) # type: ignore
-    toolbox.register("evaluate", evaluation.evaluate_individual)
+    toolbox.register(
+        "evaluate",
+        evaluation.evaluate_individual,
+        config=evaluation_config,
+    )
     toolbox.register("select", tools.selTournament, tournsize=3)
     toolbox.register("mate", gp.cxOnePoint)
     toolbox.register("expr_mut", gp.genFull, pset=pset, min_=0, max_=2)
@@ -55,6 +63,9 @@ def run_evolution(
     mutation_probability: float = 0.15,
     elite_count: int = 2,
     seed: int | None = None,
+    evaluation_config: evaluation.EvaluationConfig = (
+        evaluation.DEFAULT_EVALUATION_CONFIG
+    ),
 ) -> tuple[list[gp.PrimitiveTree], tools.Logbook]:
 
     # params check (you-never-know)
@@ -72,7 +83,7 @@ def run_evolution(
     if seed is not None:
         random.seed(seed)
 
-    toolbox = create_toolbox()
+    toolbox = create_toolbox(evaluation_config=evaluation_config)
     population = toolbox.population(n=population_size)  # type: ignore
 
     # helper to evaluate only newly changed offspring (fitness was invalidated)
