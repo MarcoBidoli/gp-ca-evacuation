@@ -18,6 +18,7 @@ DEFAULT_FILE = PROJECT_ROOT / "data" / "h3" / "h3_geometry.csv"
 CELL_SIZE = 48
 UI_SCALE = 1
 SIMULATION_STEP_INTERVAL_MS = 250
+EVACUATION_FINISHED_DISPLAY_MS = 2_000
 
 # palette
 BG_COLOR = (39, 39, 42)
@@ -290,6 +291,7 @@ class PygameVisualizer:
             running = True
             needs_redraw = True
             elapsed_since_step = 0
+            evacuation_finished_elapsed: int | None = None
 
             while running:
                 for event in pygame.event.get():
@@ -306,12 +308,28 @@ class PygameVisualizer:
                     pygame.display.flip()
                     needs_redraw = False
 
-                elapsed_since_step += clock.tick(30)
-                if running and on_step is not None:
+                frame_elapsed = clock.tick(30)
+                elapsed_since_step += frame_elapsed
+                if evacuation_finished_elapsed is not None:
+                    evacuation_finished_elapsed += frame_elapsed
+
+                if (
+                    running
+                    and on_step is not None
+                    and evacuation_finished_elapsed is None
+                ):
                     if elapsed_since_step >= SIMULATION_STEP_INTERVAL_MS:
                         self.set_pedestrian_positions(on_step())
                         elapsed_since_step %= SIMULATION_STEP_INTERVAL_MS
                         needs_redraw = True
+                        if not self.pedestrian_positions.size:
+                            evacuation_finished_elapsed = 0
+
+                if (
+                    evacuation_finished_elapsed is not None
+                    and evacuation_finished_elapsed >= EVACUATION_FINISHED_DISPLAY_MS
+                ):
+                    running = False
 
         finally:
             pygame.quit()
